@@ -344,14 +344,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 <span>{{ copy.properties.general.approver }}</span>
                 <select v-model="draft.reviewerId">
                   <option value="">{{ copy.properties.general.unspecified }}</option>
-                  <option value="r1">张明</option>
-                  <option value="r2">李娜</option>
-                  <option value="r3">王强</option>
-                  <option value="r4">陈晨</option>
-                  <option value="r5">刘洋</option>
-                  <option value="r6">赵敏</option>
-                  <option value="r7">孙悦</option>
-                  <option value="r8">周航</option>
+                  <option v-for="resource in resources" :key="resource.id" :value="resource.id">
+                    {{ resource.name }}
+                  </option>
                 </select>
               </label>
               <label class="field">

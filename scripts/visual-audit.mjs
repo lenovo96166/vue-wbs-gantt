@@ -99,13 +99,15 @@ async function auditEnglishViewport(name, viewport) {
     headerText: document.querySelector('.task-grid-header')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
     timelineHeading:
       document.querySelector('.timeline-pane .pane-heading__left div')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    hasEnglishTask: document.body.textContent?.includes('Gantt & Dependencies') ?? false,
+    hasChineseTask: document.body.textContent?.includes('甘特图与依赖关系') ?? false,
     tasks: document.querySelectorAll('.task-grid-row').length,
     bars: document.querySelectorAll('.task-bar').length,
   }))
 
   await page.screenshot({ path: path.join(artifactsDir, `${name}-en.png`), fullPage: true })
   if (name === 'desktop') {
-    await page.locator('.task-grid-row', { hasText: '甘特图与依赖关系' }).first().dblclick()
+    await page.locator('.task-grid-row', { hasText: 'Gantt & Dependencies' }).first().dblclick()
     await page.locator('.property-dialog').waitFor()
     await page.screenshot({ path: path.join(artifactsDir, 'desktop-en-properties.png') })
     await page.locator('.property-dialog .icon-button').first().click()

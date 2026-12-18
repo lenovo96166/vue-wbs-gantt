@@ -26,7 +26,7 @@ This is a clean-room MIT implementation. It contains no code from the original b
 - Project analysis: critical path highlighting, filtering tasks below 30% progress, task-name search, jump to the last task, and zoom to fit.
 - Editing experience: context menu, three skins, JSON import, PNG export, local autosave, and read-only mode.
 - Responsive layout: split view on desktop; timeline-first mobile layout with the task table in an expandable drawer.
-- Interface language: built-in Chinese (`zh-CN`) and English (`en-US`) switching through the `locale` prop, `v-model:locale`, and a toolbar toggle button.
+- Interface language: built-in Chinese (`zh-CN`) and English (`en-US`) switching through the `locale` prop, `v-model:locale`, and a toolbar toggle button; the demo tasks, resources, roles, work products, review targets, and evaluation targets also switch with the locale.
 
 ## Quick Start
 
@@ -47,7 +47,7 @@ npm run preview       # preview the demo production build
 npm run typecheck     # vue-tsc type checking
 npm run lint          # ESLint
 npm run format:check  # Prettier format check
-npm test              # Vitest unit tests for dates, WBS tree, and critical path
+npm test              # Vitest unit tests for dates, WBS, i18n, demo data, and critical path
 npm run test:coverage # unit tests with coverage thresholds
 npm run test:e2e      # Playwright end-to-end tests using local Chrome
 npm run audit         # audit dependencies against the official npm registry
@@ -62,7 +62,7 @@ For detailed instructions, see [Getting Started and Demo](docs/getting-started.e
 
 The repository includes a fully interactive local demo. The development entry `src/App.vue` also acts as the demo shell. Run `npm run dev` and open `http://127.0.0.1:4173`.
 
-- Demo data lives in `src/data/demo.ts`: 27 tasks, 8 resources, and 20 dependencies, all fictional.
+- Demo data lives in `src/data/demo.ts`: 27 bilingual tasks, 8 resources, and 20 dependencies, all fictional. Switching language localizes known demo text while preserving custom edits.
 - The demo shell renders the project summary at the top, switches between Chinese and English, toggles owner and read-only modes, and resets the demo. It also autosaves all three models and the language choice to `localStorage`.
 - The Gantt component itself provides search, progress filtering, skins, JSON import, PNG export, context menus, and task property editing.
 - On first load, or when stored data cannot be parsed, the initial demo dataset is loaded automatically. Clicking "Reset Demo" restores the initial state.
@@ -181,6 +181,8 @@ For a detailed walkthrough, see the [Integration Guide](docs/integration.en.md).
 | `readonly`             | `boolean`                  | Read-only mode; disables task, dependency, and hierarchy edits while keeping browsing, search, and export |
 | `@update:locale`       | `(locale) => void`         | Emitted when the user switches language inside the component                                              |
 | `@notify`              | `(message, tone?) => void` | Operation result notifications                                                                            |
+
+The component does not translate business data such as task names, resource names, or notes automatically; only interface text, date formats, and built-in enum labels change with `locale`. The repository demo shell additionally localizes the sample dataset in `src/data/demo.ts`. In a real application, the host provides business data through its own internationalization approach.
 
 The component exposes three methods:
 

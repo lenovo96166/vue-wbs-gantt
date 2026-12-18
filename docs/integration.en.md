@@ -161,7 +161,7 @@ npm package users can keep the imports above. For source integration, change the
 
 The three `v-model` bindings map to `defineModel` inside the component. User actions update the reactive arrays passed in by the host. The component never calls a backend API automatically.
 
-`locale` supports `zh-CN` and `en-US`. The component toolbar includes a language button that emits `update:locale`; bind `v-model:locale` to keep the component and host interface in sync. Business data such as task names, resource names, and notes is not translated automatically; only interface text, date formats, and built-in enum labels change with the locale.
+`locale` supports `zh-CN` and `en-US`. The component toolbar includes a language button that emits `update:locale`; bind `v-model:locale` to keep the component and host interface in sync. The component does not translate business data such as task names, resource names, or notes automatically; only interface text, date formats, and built-in enum labels change with the locale. The repository demo shell additionally localizes demo data. A real application should provide business fields through its own internationalization approach.
 
 ### Exposed Methods
 

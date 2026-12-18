@@ -149,7 +149,7 @@ const columns = computed(() => {
     { key: 'percent', label: copy.value.columns.percent, width: english ? 90 : 74 },
     { key: 'order', label: copy.value.columns.order, width: english ? 58 : 50 },
     { key: 'type', label: copy.value.columns.type, width: english ? 146 : 94 },
-    { key: 'name', label: copy.value.columns.name, width: 236 },
+    { key: 'name', label: copy.value.columns.name, width: english ? 300 : 236 },
     { key: 'resources', label: copy.value.columns.resources, width: english ? 150 : 156 },
     { key: 'workload', label: copy.value.columns.workload, width: english ? 118 : 94 },
     { key: 'duration', label: copy.value.columns.duration, width: english ? 70 : 56 },
@@ -1157,7 +1157,7 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
                     <component :is="isExpanded(task.id) ? ChevronDown : ChevronRight" :size="14" />
                   </button>
                   <span v-else class="tree-spacer"></span>
-                  <span class="task-name">{{ task.name }}</span>
+                  <span class="task-name" :title="task.name">{{ task.name }}</span>
                   <span v-if="task.isMilestone" class="micro-tag micro-tag--milestone">
                     {{ copy.grid.milestone }}
                   </span>

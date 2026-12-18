@@ -13,6 +13,7 @@ All notable changes to this project are documented in this file. The format foll
 - Bilingual README, CHANGELOG, CONTRIBUTING, SECURITY, and CODE_OF_CONDUCT files plus `docs/` in the npm tarball.
 - Bilingual "Project Management Model, Metrics, and Formulas" documentation covering concepts, formulas, thresholds, and current boundaries.
 - Chinese and English interface switching: `locale` / `v-model:locale`, toolbar language button, localized documentation labels, dates, and domain enum labels, plus persisted demo language selection.
+- Bilingual demo data switching: tasks, resource names and roles, work products, review targets, and evaluation targets update with the locale while custom edits are preserved.
 
 ### Fixed
 

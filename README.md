@@ -26,7 +26,7 @@
 - 项目分析：关键路径高亮、进度小于 30% 过滤、任务名搜索、最后任务定位和缩放适配。
 - 编辑体验：右键菜单、三套外观、JSON 导入、PNG 导出、本地自动保存和只读模式。
 - 响应式：桌面端左右分栏；手机端默认展示时间轴，任务表作为可展开抽屉。
-- 界面语言：内置中文（`zh-CN`）与英文（`en-US`）切换，支持 `locale` 属性、`v-model:locale` 和工具栏切换按钮。
+- 界面语言：内置中文（`zh-CN`）与英文（`en-US`）切换，支持 `locale` 属性、`v-model:locale` 和工具栏切换按钮；Demo 的任务、资源、角色、工作产品、评审与评价对象也会同步切换。
 
 ## 快速开始
 
@@ -47,7 +47,7 @@ npm run preview       # 预览 Demo 生产构建
 npm run typecheck     # vue-tsc 类型检查
 npm run lint          # ESLint 检查
 npm run format:check  # Prettier 格式检查
-npm test              # 日期、WBS 树、关键路径单元测试
+npm test              # 日期、WBS 树、关键路径、中英文与演示数据单元测试
 npm run test:coverage # 单元测试与覆盖率
 npm run test:e2e      # Playwright 端到端测试，使用本机 Chrome
 npm run audit         # 使用 npm 官方源审计依赖
@@ -60,7 +60,7 @@ npm run audit:visual  # 可选：生成本地视觉审计截图到 artifacts/
 
 仓库自带一个可直接操作的本地 Demo，开发入口 `src/App.vue` 同时承担组件演示壳的作用。运行 `npm run dev` 后访问 `http://127.0.0.1:4173` 即可试用。
 
-- 演示数据位于 `src/data/demo.ts`：27 个任务、8 名资源、20 条依赖，均为虚构数据。
+- 演示数据位于 `src/data/demo.ts`：27 个支持中英文切换的任务、8 名资源、20 条依赖，均为虚构数据；切换语言时只本地化已知演示文案，用户自定义内容保持不变。
 - 演示壳负责页面顶部的项目概览、中英文切换、负责人/只读模式切换和“重置演示”，并把三份模型与语言选择自动保存到 `localStorage`。
 - 甘特图内部提供搜索、进度过滤、主题切换、JSON 导入、PNG 导出、右键菜单和任务属性编辑等交互。
 - 首次打开或数据无法解析时自动加载初始演示数据；点击“重置演示”可恢复初始状态。
@@ -177,6 +177,8 @@ function notify(message: string, tone?: 'info' | 'success' | 'warning' | 'error'
 | `readonly`             | `boolean`                  | 只读模式，禁用任务、依赖和层级修改，保留浏览、搜索和导出 |
 | `@update:locale`       | `(locale) => void`         | 用户在组件内切换语言时触发                               |
 | `@notify`              | `(message, tone?) => void` | 操作结果通知                                             |
+
+任务名称、资源名称、备注等业务数据不会被组件自动翻译，只有界面文案、日期格式和内置枚举显示会随 `locale` 变化。仓库 Demo 壳会额外本地化 `src/data/demo.ts` 中的演示数据；接入真实项目时，业务数据由宿主按自身国际化方案提供。
 
 组件暴露三个方法：
 

@@ -16,7 +16,7 @@ import {
 } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import VueWbsGantt from './components/VueWbsGantt.vue'
-import { createDemoDataset } from './data/demo'
+import { createDemoDataset, localizeDemoDataset } from './data/demo'
 import { formatMessage } from './i18n'
 import type { Dependency, GanttLocale, ProjectDataset, Resource, Task } from './types/gantt'
 
@@ -119,10 +119,10 @@ interface ToastItem {
   tone: 'info' | 'success' | 'warning' | 'error'
 }
 
-function loadDataset(): ProjectDataset {
+function loadDataset(locale: GanttLocale): ProjectDataset {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return createDemoDataset()
+    if (!raw) return createDemoDataset(locale)
     const parsed = JSON.parse(raw) as StoredDataset
     if (
       parsed.version === 1 &&
@@ -139,14 +139,14 @@ function loadDataset(): ProjectDataset {
   } catch {
     // Fall back to the demo dataset when local data is invalid.
   }
-  return createDemoDataset()
+  return createDemoDataset(locale)
 }
 
-const initialDataset = loadDataset()
+const locale = ref<GanttLocale>(loadLocale())
+const initialDataset = loadDataset(locale.value)
 const tasks = ref<Task[]>(initialDataset.tasks)
 const dependencies = ref<Dependency[]>(initialDataset.dependencies)
 const resources = ref<Resource[]>(initialDataset.resources)
-const locale = ref<GanttLocale>(loadLocale())
 const readonly = ref(false)
 const resetDialogOpen = ref(false)
 const datasetVersion = ref(0)
@@ -185,6 +185,17 @@ watch(
       // The locale still applies for the current session when storage is unavailable.
     }
     if (typeof document !== 'undefined') document.documentElement.lang = value
+    const localized = localizeDemoDataset(
+      {
+        tasks: tasks.value,
+        dependencies: dependencies.value,
+        resources: resources.value,
+      },
+      value,
+    )
+    tasks.value = localized.tasks
+    dependencies.value = localized.dependencies
+    resources.value = localized.resources
   },
   { immediate: true },
 )
@@ -219,7 +230,7 @@ function setReadonly(value: boolean) {
 }
 
 function resetDemo() {
-  const next = createDemoDataset()
+  const next = createDemoDataset(locale.value)
   tasks.value = next.tasks
   dependencies.value = next.dependencies
   resources.value = next.resources

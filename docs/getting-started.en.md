@@ -56,6 +56,7 @@ The repository includes a fully interactive local demo. No backend needs to be s
 
 - The demo shell lives in `src/App.vue` and provides the project summary at the top, an owner/read-only mode switch, and "Reset Demo".
 - Demo data lives in `src/data/demo.ts` and contains 27 fictional tasks, 8 resources, and 20 dependencies.
+- The top "中 / EN" switch updates both the interface and demo data. Tasks, resource names and roles, work products, review targets, and evaluation targets are localized while custom edits are preserved.
 - The task, dependency, and resource models are saved to browser `localStorage` under the key `vue-wbs-gantt:demo:v1`.
 - On first load, when stored data is missing, or when parsing fails, the initial demo data is loaded automatically.
 - Clicking "Reset Demo" at the top and confirming restores the initial demo data.
