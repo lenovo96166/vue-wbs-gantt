@@ -8,6 +8,7 @@ export type {
   ChecklistTarget,
   Dependency,
   DependencyType,
+  GanttLocale,
   ProjectDataset,
   Resource,
   SkinName,

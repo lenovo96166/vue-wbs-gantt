@@ -22,7 +22,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],
-      include: ['src/utils/**/*.ts'],
+      include: ['src/i18n.ts', 'src/utils/**/*.ts'],
       thresholds: {
         statements: 75,
         branches: 60,

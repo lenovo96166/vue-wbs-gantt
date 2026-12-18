@@ -26,6 +26,7 @@
 - 项目分析：关键路径高亮、进度小于 30% 过滤、任务名搜索、最后任务定位和缩放适配。
 - 编辑体验：右键菜单、三套外观、JSON 导入、PNG 导出、本地自动保存和只读模式。
 - 响应式：桌面端左右分栏；手机端默认展示时间轴，任务表作为可展开抽屉。
+- 界面语言：内置中文（`zh-CN`）与英文（`en-US`）切换，支持 `locale` 属性、`v-model:locale` 和工具栏切换按钮。
 
 ## 快速开始
 
@@ -60,7 +61,7 @@ npm run audit:visual  # 可选：生成本地视觉审计截图到 artifacts/
 仓库自带一个可直接操作的本地 Demo，开发入口 `src/App.vue` 同时承担组件演示壳的作用。运行 `npm run dev` 后访问 `http://127.0.0.1:4173` 即可试用。
 
 - 演示数据位于 `src/data/demo.ts`：27 个任务、8 名资源、20 条依赖，均为虚构数据。
-- 演示壳负责页面顶部的项目概览、负责人/只读模式切换和“重置演示”，并把三份模型自动保存到 `localStorage`。
+- 演示壳负责页面顶部的项目概览、中英文切换、负责人/只读模式切换和“重置演示”，并把三份模型与语言选择自动保存到 `localStorage`。
 - 甘特图内部提供搜索、进度过滤、主题切换、JSON 导入、PNG 导出、右键菜单和任务属性编辑等交互。
 - 首次打开或数据无法解析时自动加载初始演示数据；点击“重置演示”可恢复初始状态。
 - 仓库提供 GitHub Pages 自动部署工作流 `.github/workflows/pages.yml`；推送到 `main` 并在仓库 Settings → Pages 中选择 GitHub Actions 后即可发布公网 Demo。界面截图见 [docs/preview.png](docs/preview.png)。
@@ -101,6 +102,7 @@ npm install vue @lucide/vue html-to-image
 components/VueWbsGantt.vue
 components/TaskPropertiesDialog.vue
 components/WorkloadDialog.vue
+i18n.ts
 types/gantt.ts
 utils/date.ts
 utils/tree.ts
@@ -122,11 +124,12 @@ import './styles/component.css' // 路径按宿主入口文件的实际位置调
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import VueWbsGantt, { type Dependency, type Resource, type Task } from 'vue-wbs-gantt'
+import VueWbsGantt, { type Dependency, type GanttLocale, type Resource, type Task } from 'vue-wbs-gantt'
 
 const tasks = ref<Task[]>([])
 const dependencies = ref<Dependency[]>([])
 const resources = ref<Resource[]>([])
+const locale = ref<GanttLocale>('zh-CN')
 const readonly = ref(false)
 
 function notify(message: string, tone?: 'info' | 'success' | 'warning' | 'error') {
@@ -137,6 +140,7 @@ function notify(message: string, tone?: 'info' | 'success' | 'warning' | 'error'
 <template>
   <div class="gantt-page">
     <VueWbsGantt
+      v-model:locale="locale"
       v-model:tasks="tasks"
       v-model:dependencies="dependencies"
       v-model:resources="resources"
@@ -169,7 +173,9 @@ function notify(message: string, tone?: 'info' | 'success' | 'warning' | 'error'
 | `v-model:tasks`        | `Task[]`                   | 扁平任务数组，通过 `parentId` 表示层级                   |
 | `v-model:dependencies` | `Dependency[]`             | 依赖关系，支持 `SS / SF / FS / FF`                       |
 | `v-model:resources`    | `Resource[]`               | 项目成员及可用容量                                       |
+| `v-model:locale`       | `'zh-CN' \| 'en-US'`       | 界面语言，默认 `zh-CN`；工具栏语言按钮会发出更新事件     |
 | `readonly`             | `boolean`                  | 只读模式，禁用任务、依赖和层级修改，保留浏览、搜索和导出 |
+| `@update:locale`       | `(locale) => void`         | 用户在组件内切换语言时触发                               |
 | `@notify`              | `(message, tone?) => void` | 操作结果通知                                             |
 
 组件暴露三个方法：

@@ -1,4 +1,8 @@
+import type { GanttLocale } from '../types/gantt'
+
 const DAY_MS = 24 * 60 * 60 * 1000
+const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const EN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 export function parseISODate(value: string): Date {
   const [year, month, day] = value.split('-').map(Number)
@@ -56,25 +60,34 @@ export function businessDaysInclusive(from: string, to: string): number {
   return count
 }
 
-export function formatChineseDate(value: string): string {
+export function formatDisplayDate(value: string, locale: GanttLocale = 'zh-CN'): string {
   if (!value) return '—'
   const [year, month, day] = value.split('-').map(Number)
+  if (locale === 'en-US') return `${EN_MONTHS[(month || 1) - 1]} ${day}, ${year}`
   return `${year}年${month}月${day}日`
 }
 
-export function formatShortDate(value: string): string {
+export function formatShortDate(value: string, locale: GanttLocale = 'zh-CN'): string {
   if (!value) return '—'
   const [, month, day] = value.split('-').map(Number)
+  if (locale === 'en-US') return `${EN_MONTHS[(month || 1) - 1]} ${day}`
   return `${month}月${day}日`
 }
 
-export function formatMonthLabel(value: string): string {
+export function formatMonthLabel(value: string, locale: GanttLocale = 'zh-CN'): string {
   const [year, month] = value.split('-').map(Number)
+  if (locale === 'en-US') return `${EN_MONTHS[(month || 1) - 1]} ${year}`
   return `${year}年${month}月`
 }
 
-export function weekdayShort(value: string): string {
-  return ['日', '一', '二', '三', '四', '五', '六'][parseISODate(value).getDay()]
+export function weekdayShort(value: string, locale: GanttLocale = 'zh-CN'): string {
+  const day = parseISODate(value).getDay()
+  return locale === 'en-US' ? EN_WEEKDAYS[day] : ['日', '一', '二', '三', '四', '五', '六'][day]
+}
+
+export function weekdayLabel(value: string, locale: GanttLocale = 'zh-CN'): string {
+  const short = weekdayShort(value, locale)
+  return locale === 'en-US' ? short : `周${short}`
 }
 
 export function clampDays(from: string, to: string, minimum: string, maximum?: string): string {

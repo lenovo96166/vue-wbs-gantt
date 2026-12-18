@@ -253,6 +253,14 @@ textarea:focus-visible {
   font-weight: 600;
 }
 
+.language-switch button {
+  min-width: 30px;
+  padding: 0 7px;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 650;
+}
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -534,6 +542,10 @@ textarea:focus-visible {
     padding: 0;
     justify-content: center;
     font-size: 0;
+  }
+
+  .language-switch button {
+    font-size: 11px;
   }
 
   .header-actions > .button {

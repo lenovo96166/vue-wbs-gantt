@@ -56,6 +56,7 @@ Copy the following files into the host project's `src` directory, preserving the
 components/VueWbsGantt.vue
 components/TaskPropertiesDialog.vue
 components/WorkloadDialog.vue
+i18n.ts
 types/gantt.ts
 utils/date.ts
 utils/tree.ts
@@ -70,6 +71,7 @@ File responsibilities:
 | `components/VueWbsGantt.vue`          | Main Gantt component: toolbar, WBS table, timeline, drag interactions, and dependencies         |
 | `components/TaskPropertiesDialog.vue` | Eight-tab task properties dialog                                                                |
 | `components/WorkloadDialog.vue`       | Resource assignment and workload statistics dialog                                              |
+| `i18n.ts`                             | Chinese and English interface messages, interpolation, and domain enum display mappings         |
 | `types/gantt.ts`                      | Domain types including `Task`, `Dependency`, `Resource`, and `ProjectDataset`                   |
 | `utils/date.ts`                       | Local calendar date and working-day calculations                                                |
 | `utils/tree.ts`                       | WBS tree building, rollups, filtering, and reflow                                               |
@@ -99,11 +101,12 @@ The component receives data through three `v-model` bindings. The example below 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import VueWbsGantt, { type Dependency, type Resource, type Task } from 'vue-wbs-gantt'
+import VueWbsGantt, { type Dependency, type GanttLocale, type Resource, type Task } from 'vue-wbs-gantt'
 
 const tasks = ref<Task[]>([])
 const dependencies = ref<Dependency[]>([])
 const resources = ref<Resource[]>([])
+const locale = ref<GanttLocale>('zh-CN')
 const readonly = ref(false)
 
 function notify(message: string, tone?: 'info' | 'success' | 'warning' | 'error') {
@@ -114,6 +117,7 @@ function notify(message: string, tone?: 'info' | 'success' | 'warning' | 'error'
 <template>
   <div class="gantt-page">
     <VueWbsGantt
+      v-model:locale="locale"
       v-model:tasks="tasks"
       v-model:dependencies="dependencies"
       v-model:resources="resources"
@@ -150,10 +154,14 @@ npm package users can keep the imports above. For source integration, change the
 | `v-model:tasks`        | `Task[]`                   | Flat task array; hierarchy is expressed through `parentId`                                                |
 | `v-model:dependencies` | `Dependency[]`             | Dependencies supporting `SS / SF / FS / FF`                                                               |
 | `v-model:resources`    | `Resource[]`               | Project members and their available capacity                                                              |
+| `v-model:locale`       | `'zh-CN' \| 'en-US'`       | Interface language, default `zh-CN`; the toolbar language button emits locale updates                     |
 | `readonly`             | `boolean`                  | Read-only mode; disables task, dependency, and hierarchy edits while keeping browsing, search, and export |
+| `@update:locale`       | `(locale) => void`         | Emitted when the user switches language inside the component                                              |
 | `@notify`              | `(message, tone?) => void` | Operation result notifications; `tone` can be `info / success / warning / error`                          |
 
 The three `v-model` bindings map to `defineModel` inside the component. User actions update the reactive arrays passed in by the host. The component never calls a backend API automatically.
+
+`locale` supports `zh-CN` and `en-US`. The component toolbar includes a language button that emits `update:locale`; bind `v-model:locale` to keep the component and host interface in sync. Business data such as task names, resource names, and notes is not translated automatically; only interface text, date formats, and built-in enum labels change with the locale.
 
 ### Exposed Methods
 

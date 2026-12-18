@@ -73,6 +73,7 @@ The repository includes `.github/workflows/pages.yml`. After pushing to `main` a
 4. Right-click a task to open the insert, delete, properties, and publish menu.
 5. Use the toolbar to search tasks, filter out tasks below 30% progress, switch skins, import JSON, or export PNG.
 6. Switch to read-only mode at the top and confirm that editing controls are disabled while browsing, search, and export remain available.
+7. Click "中 / EN" at the top or the language button in the Gantt toolbar to switch the interface language; the choice persists after a reload.
 
 See the project [README](../README.en.md) for the complete feature list and usage details.
 
@@ -97,4 +98,4 @@ npm run test:e2e
 npm run audit
 ```
 
-Unit tests cover date utilities, WBS tree rollups and reflow, and critical path and cycle detection, with minimum coverage thresholds. End-to-end tests cover creating and deleting tasks, saving properties, rescheduling by drag, creating dependencies from an endpoint handle, read-only mode, and the mobile task drawer.
+Unit tests cover date utilities and bilingual formatting, interface messages, WBS tree rollups and reflow, and critical path and cycle detection, with minimum coverage thresholds. End-to-end tests cover creating and deleting tasks, saving properties, rescheduling by drag, creating dependencies from an endpoint handle, read-only mode, the mobile task drawer, and Chinese/English switching.

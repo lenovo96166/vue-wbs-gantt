@@ -2,6 +2,8 @@ export type DependencyType = 'SS' | 'SF' | 'FS' | 'FF'
 
 export type SkinName = 'classic' | 'sunrise' | 'graphite'
 
+export type GanttLocale = 'zh-CN' | 'en-US'
+
 export interface Resource {
   id: string
   name: string
@@ -98,4 +100,5 @@ export const DEPENDENCY_LABELS: Record<DependencyType, string> = {
 export const TASK_TYPES = ['工程活动', '项目管理', '技术评审', '质量保证', '软件测试', '交付物']
 export const TASK_PHASES = ['启动阶段', '需求阶段', '设计阶段', '开发阶段', '测试阶段', '交付阶段']
 export const TASK_PRIORITIES = ['低', '中', '高', '紧急']
+export const PRODUCT_TYPES = ['文档', '软件工作产品', '评审记录', '测试成果']
 export const REVIEWERS = ['张明', '李娜', '王强', '赵敏']

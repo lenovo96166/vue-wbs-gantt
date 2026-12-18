@@ -10,6 +10,7 @@ import {
   CircleAlert,
   Download,
   Filter,
+  Languages,
   LocateFixed,
   Maximize2,
   Palette,
@@ -29,20 +30,21 @@ import {
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import TaskPropertiesDialog from './TaskPropertiesDialog.vue'
 import WorkloadDialog from './WorkloadDialog.vue'
-import type { Dependency, DependencyType, ProjectDataset, Resource, SkinName, Task } from '../types/gantt'
+import type { Dependency, DependencyType, GanttLocale, ProjectDataset, Resource, SkinName, Task } from '../types/gantt'
+import { GANTT_MESSAGES, formatMessage, localizeLabel } from '../i18n'
 import { calculateCriticalPath, wouldCreateCycle } from '../utils/criticalPath'
 import {
   addDays,
   businessDaysInclusive,
   daysBetween,
   eachDate,
-  formatChineseDate,
+  formatDisplayDate,
   formatMonthLabel,
   formatShortDate,
   maxDate,
   minDate,
   todayISO,
-  weekdayShort,
+  weekdayLabel,
 } from '../utils/date'
 import {
   childrenByParent,
@@ -62,12 +64,19 @@ const tasks = defineModel<Task[]>('tasks', { required: true })
 const dependencies = defineModel<Dependency[]>('dependencies', { required: true })
 const resources = defineModel<Resource[]>('resources', { required: true })
 
-const props = defineProps<{
-  readonly?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    readonly?: boolean
+    locale?: GanttLocale
+  }>(),
+  {
+    locale: 'zh-CN',
+  },
+)
 
 const emit = defineEmits<{
   notify: [message: string, tone?: 'info' | 'success' | 'warning' | 'error']
+  'update:locale': [locale: GanttLocale]
 }>()
 
 interface ContextMenuState {
@@ -98,6 +107,8 @@ interface DragPreview {
 }
 
 const rootRef = ref<HTMLElement | null>(null)
+const activeLocale = ref<GanttLocale>(props.locale)
+const copy = computed(() => GANTT_MESSAGES[activeLocale.value])
 const leftViewport = ref<HTMLElement | null>(null)
 const rightViewport = ref<HTMLElement | null>(null)
 const timelineBody = ref<HTMLElement | null>(null)
@@ -131,28 +142,38 @@ const timelineViewportWidth = ref(0)
 let syncingScroll = false
 let timelineResizeObserver: ResizeObserver | null = null
 
-const columns = [
-  { key: 'wbs', label: 'WBS', width: 62 },
-  { key: 'percent', label: '完成百分比', width: 74 },
-  { key: 'order', label: '编号', width: 50 },
-  { key: 'type', label: '任务类型', width: 94 },
-  { key: 'name', label: '任务名称', width: 236 },
-  { key: 'resources', label: '资源名称', width: 156 },
-  { key: 'workload', label: '计划工作量', width: 94 },
-  { key: 'duration', label: '工期', width: 56 },
-  { key: 'start', label: '计划开始日期', width: 112 },
-  { key: 'end', label: '计划结束日期', width: 112 },
-  { key: 'front', label: '前置任务', width: 78 },
-  { key: 'actualStart', label: '实际开始日期', width: 112 },
-  { key: 'actualEnd', label: '实际结束日期', width: 112 },
-  { key: 'realWorkload', label: '实际工作量', width: 92 },
-  { key: 'pubstate', label: '发布状态', width: 76 },
-  { key: 'state', label: '任务状态', width: 76 },
-] as const
+const columns = computed(() => {
+  const english = activeLocale.value === 'en-US'
+  return [
+    { key: 'wbs', label: copy.value.columns.wbs, width: 62 },
+    { key: 'percent', label: copy.value.columns.percent, width: english ? 90 : 74 },
+    { key: 'order', label: copy.value.columns.order, width: english ? 58 : 50 },
+    { key: 'type', label: copy.value.columns.type, width: english ? 146 : 94 },
+    { key: 'name', label: copy.value.columns.name, width: 236 },
+    { key: 'resources', label: copy.value.columns.resources, width: english ? 150 : 156 },
+    { key: 'workload', label: copy.value.columns.workload, width: english ? 118 : 94 },
+    { key: 'duration', label: copy.value.columns.duration, width: english ? 70 : 56 },
+    { key: 'start', label: copy.value.columns.start, width: english ? 136 : 112 },
+    { key: 'end', label: copy.value.columns.end, width: english ? 136 : 112 },
+    { key: 'front', label: copy.value.columns.front, width: english ? 104 : 78 },
+    { key: 'actualStart', label: copy.value.columns.actualStart, width: english ? 136 : 112 },
+    { key: 'actualEnd', label: copy.value.columns.actualEnd, width: english ? 136 : 112 },
+    { key: 'realWorkload', label: copy.value.columns.realWorkload, width: english ? 108 : 92 },
+    { key: 'pubstate', label: copy.value.columns.pubstate, width: english ? 96 : 76 },
+    { key: 'state', label: copy.value.columns.state, width: english ? 96 : 76 },
+  ]
+})
 
-const leftContentWidth = computed(() => columns.reduce((sum, column) => sum + column.width, 0))
+const leftContentWidth = computed(() => columns.value.reduce((sum, column) => sum + column.width, 0))
 const resourceMap = computed(() => new Map(resources.value.map((item) => [item.id, item])))
 const isFiltering = computed(() => Boolean(searchQuery.value.trim()) || progressOnly.value)
+
+watch(
+  () => props.locale,
+  (value) => {
+    if (value) activeLocale.value = value
+  },
+)
 
 const visibleTasks = computed(() => {
   if (!isFiltering.value) return flattenTree(tasks.value, expandedIds.value)
@@ -200,7 +221,7 @@ const monthSpans = computed(() => {
     const key = date.slice(0, 7)
     const current = spans.at(-1)
     if (current?.key === key) current.width += dayWidth.value
-    else spans.push({ key, label: formatMonthLabel(date), width: dayWidth.value })
+    else spans.push({ key, label: formatMonthLabel(date, activeLocale.value), width: dayWidth.value })
   }
   return spans
 })
@@ -332,7 +353,7 @@ function dependencyViolation(dependency: Dependency, fromTask: Task, toTask: Tas
 
 function resourceNames(task: Task) {
   const names = task.assignments.map((assignment) => resourceMap.value.get(assignment.resourceId)?.name).filter(Boolean)
-  return names.length > 0 ? names.join('、') : '—'
+  return names.length > 0 ? names.join(activeLocale.value === 'zh-CN' ? '、' : ', ') : '—'
 }
 
 function predecessorOrders(task: Task) {
@@ -374,6 +395,19 @@ function notify(message: string, tone: 'info' | 'success' | 'warning' | 'error' 
   emit('notify', message, tone)
 }
 
+function message(template: string, params?: Record<string, string | number>) {
+  return formatMessage(template, params)
+}
+
+function enumLabel(labels: Record<string, string>, value: string) {
+  return localizeLabel(labels, value)
+}
+
+function toggleLocale() {
+  activeLocale.value = activeLocale.value === 'zh-CN' ? 'en-US' : 'zh-CN'
+  emit('update:locale', activeLocale.value)
+}
+
 function showContextMenu(event: MouseEvent, task: Task) {
   selectTask(task.id)
   if (props.readonly) return
@@ -404,7 +438,7 @@ function saveProperties(payload: { task: Task; dependencies: Dependency[] }) {
     expandedIds.value = nextExpanded
   }
   propertiesTaskId.value = null
-  notify(`任务「${payload.task.name}」已保存`)
+  notify(message(copy.value.notify.taskSaved, { name: payload.task.name }))
 }
 
 function createBlankTask(selected: Task, order: number): Task {
@@ -413,7 +447,7 @@ function createBlankTask(selected: Task, order: number): Task {
   return {
     id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     parentId: selected.parentId,
-    name: '新任务',
+    name: copy.value.defaultTask.name,
     wbsCode: '',
     order,
     startDate,
@@ -454,7 +488,7 @@ function insertTask(relative: 'before' | 'after') {
   }
   selectedId.value = newTask.id
   contextMenu.value = null
-  notify(relative === 'before' ? '已在当前任务上方插入任务' : '已在当前任务下方插入任务')
+  notify(relative === 'before' ? copy.value.notify.insertedBefore : copy.value.notify.insertedAfter)
   nextTick(() => scrollTaskIntoView(newTask.id))
 }
 
@@ -462,15 +496,15 @@ function requestDelete(task = selectedTask.value) {
   if (!task || props.readonly) return
   contextMenu.value = null
   if (task.pubstate === 1) {
-    notify('已发布任务不能删除', 'warning')
+    notify(copy.value.notify.publishedCannotDelete, 'warning')
     return
   }
   confirmState.value = {
-    title: '删除任务',
+    title: copy.value.confirm.deleteTitle,
     message: isParent(task.id)
-      ? `确认删除「${task.name}」及其全部子任务？相关依赖关系也会一并移除。`
-      : `确认删除「${task.name}」？相关依赖关系也会一并移除。`,
-    confirmLabel: '确认删除',
+      ? message(copy.value.confirm.deleteParent, { name: task.name })
+      : message(copy.value.confirm.deleteLeaf, { name: task.name }),
+    confirmLabel: copy.value.confirm.deleteConfirm,
     action: () => {
       const removedIds = new Set([task.id, ...getDescendantIds(tasks.value, task.id)])
       const currentIndex = visibleTasks.value.findIndex((item) => item.id === task.id)
@@ -481,7 +515,7 @@ function requestDelete(task = selectedTask.value) {
       )
       selectedId.value = nextSelection?.id ?? tasks.value[0]?.id ?? ''
       confirmState.value = null
-      notify(`任务「${task.name}」已删除`)
+      notify(message(copy.value.notify.taskDeleted, { name: task.name }))
     },
   }
 }
@@ -491,13 +525,17 @@ function togglePublish(task = selectedTask.value) {
   const nextState: 0 | 1 = task.pubstate === 1 ? 0 : 1
   updateSingleTask(task.id, (item) => ({ ...item, pubstate: nextState }))
   contextMenu.value = null
-  notify(nextState === 1 ? `任务「${task.name}」已发布` : `任务「${task.name}」已取消发布`)
+  notify(
+    nextState === 1
+      ? message(copy.value.notify.taskPublished, { name: task.name })
+      : message(copy.value.notify.taskUnpublished, { name: task.name }),
+  )
 }
 
 function indentTask() {
   const selected = selectedTask.value
   if (!selected || !canIndent.value || props.readonly) {
-    notify('当前任务不能降级，请检查前置依赖、发布状态和上一个同级任务', 'warning')
+    notify(copy.value.notify.cannotIndent, 'warning')
     return
   }
   const previous = findPreviousSibling(tasks.value, selected)
@@ -508,13 +546,13 @@ function indentTask() {
   const nextExpanded = new Set(expandedIds.value)
   nextExpanded.add(previous.id)
   expandedIds.value = nextExpanded
-  notify(`任务「${selected.name}」已降级为「${previous.name}」的子任务`)
+  notify(message(copy.value.notify.taskIndented, { name: selected.name, parent: previous.name }))
 }
 
 function outdentTask() {
   const selected = selectedTask.value
   if (!selected?.parentId || !canOutdent.value || props.readonly) {
-    notify('当前任务不能升级，请检查前置依赖、发布状态和父级任务', 'warning')
+    notify(copy.value.notify.cannotOutdent, 'warning')
     return
   }
   const parent = taskMap.value.get(selected.parentId)
@@ -524,13 +562,13 @@ function outdentTask() {
     parentId: parent.parentId,
     order: parent.order + 0.5,
   }))
-  notify(`任务「${selected.name}」已升级`)
+  notify(message(copy.value.notify.taskOutdented, { name: selected.name }))
 }
 
 function saveOrder() {
   if (props.readonly) return
   tasks.value = normalizeTasks(tasks.value.map((task) => ({ ...task })))
-  notify('任务顺序与 WBS 编号已保存')
+  notify(copy.value.notify.orderSaved)
 }
 
 function zoomIn() {
@@ -544,7 +582,7 @@ function zoomOut() {
 function zoomToFit() {
   const width = rightViewport.value?.clientWidth ?? 900
   dayWidth.value = Math.max(4, Math.min(40, Math.floor((width - 12) / Math.max(1, timelineDays.value.length))))
-  notify('已按当前窗口显示全部计划周期', 'info')
+  notify(copy.value.notify.zoomFit, 'info')
 }
 
 function expandAll() {
@@ -568,11 +606,11 @@ function cycleSkin() {
   const index = skins.indexOf(skin.value)
   skin.value = skins[(index + 1) % skins.length]
   const labels: Record<SkinName, string> = {
-    classic: '经典蓝',
-    sunrise: '暖阳',
-    graphite: '石墨深色',
+    classic: copy.value.notify.skinClassic,
+    sunrise: copy.value.notify.skinSunrise,
+    graphite: copy.value.notify.skinGraphite,
   }
-  notify(`已切换为「${labels[skin.value]}」外观`, 'info')
+  notify(message(copy.value.notify.skinChanged, { skin: labels[skin.value] }), 'info')
 }
 
 function scrollTaskIntoView(taskId: string) {
@@ -606,7 +644,7 @@ function scrollToLatestTask() {
     behavior: 'smooth',
   })
   leftViewport.value?.scrollTo({ top: Math.max(0, rowIndex * ROW_HEIGHT - 160), behavior: 'smooth' })
-  notify(`已定位到结束最晚的任务「${latest.name}」`, 'info')
+  notify(message(copy.value.notify.latestLocated, { name: latest.name }), 'info')
 }
 
 function syncVerticalScroll(source: HTMLElement, target: HTMLElement | null) {
@@ -651,7 +689,7 @@ function beginBarDrag(event: PointerEvent, task: Task, mode: BarDragState['mode'
   selectTask(task.id)
   if (isParent(task.id)) return
   if (task.pubstate === 1) {
-    notify('已发布任务不能拖拽调整计划日期', 'warning')
+    notify(copy.value.notify.publishedCannotDrag, 'warning')
     return
   }
   dragState.value = {
@@ -669,7 +707,7 @@ function beginDependencyLink(event: PointerEvent, task: Task) {
   if (props.readonly) return
   selectTask(task.id)
   if (isParent(task.id) || task.pubstate === 1) {
-    notify('请从已发布或叶子任务末尾的圆点拖出依赖线', 'warning')
+    notify(copy.value.notify.linkLeafOnly, 'warning')
     return
   }
   linkingFromId.value = task.id
@@ -723,7 +761,7 @@ function onWindowPointerUp(event: PointerEvent) {
         duration: businessDaysInclusive(startDate, endDate),
       }))
       const movedTask = taskMap.value.get(taskId)
-      if (movedTask) notify(`已调整「${movedTask.name}」计划日期`)
+      if (movedTask) notify(message(copy.value.notify.taskRescheduled, { name: movedTask.name }))
     }
   }
   if (linkingFromId.value) {
@@ -741,11 +779,11 @@ function onWindowPointerUp(event: PointerEvent) {
 
 function createDependency(from: string, to: string, type: DependencyType = 'FS') {
   if (dependencies.value.some((item) => item.from === from && item.to === to)) {
-    notify('这两个任务之间已经存在依赖关系', 'warning')
+    notify(copy.value.notify.dependencyExists, 'warning')
     return
   }
   if (wouldCreateCycle(dependencies.value, from, to)) {
-    notify('不能创建循环依赖', 'error')
+    notify(copy.value.notify.dependencyCycle, 'error')
     return
   }
   const dependency: Dependency = {
@@ -757,7 +795,7 @@ function createDependency(from: string, to: string, type: DependencyType = 'FS')
   dependencies.value = [...dependencies.value, dependency]
   const fromTask = taskMap.value.get(from)
   const toTask = taskMap.value.get(to)
-  notify(`已建立依赖：${fromTask?.name ?? from} → ${toTask?.name ?? to}`)
+  notify(message(copy.value.notify.dependencyCreated, { from: fromTask?.name ?? from, to: toTask?.name ?? to }))
 }
 
 function onDocumentPointerDown(event: PointerEvent) {
@@ -781,25 +819,35 @@ function onImportSelected(event: Event) {
       const parsed = JSON.parse(String(reader.result)) as ProjectDataset | Task[]
       if (Array.isArray(parsed)) {
         if (parsed.some((item) => !item.id || !item.name || !item.startDate || !item.endDate)) {
-          throw new Error('任务字段不完整')
+          throw new Error(copy.value.notify.invalidTaskFields)
         }
         tasks.value = normalizeTasks(parsed)
         dependencies.value = []
-        notify(`已导入 ${parsed.length} 条任务`)
+        notify(message(copy.value.notify.importedTasks, { count: parsed.length }))
       } else {
         if (!Array.isArray(parsed.tasks) || !Array.isArray(parsed.dependencies) || !Array.isArray(parsed.resources)) {
-          throw new Error('文件结构不正确')
+          throw new Error(copy.value.notify.invalidFileStructure)
         }
         tasks.value = normalizeTasks(parsed.tasks)
         dependencies.value = parsed.dependencies
         resources.value = parsed.resources
-        notify(`已导入 ${parsed.tasks.length} 条任务和 ${parsed.dependencies.length} 条依赖`)
+        notify(
+          message(copy.value.notify.importedDataset, {
+            taskCount: parsed.tasks.length,
+            dependencyCount: parsed.dependencies.length,
+          }),
+        )
       }
       expandAll()
       selectedId.value = tasks.value[0]?.id ?? ''
       nextTick(scrollToToday)
     } catch (error) {
-      notify(`导入失败：${error instanceof Error ? error.message : '无法解析 JSON'}`, 'error')
+      notify(
+        message(copy.value.notify.importFailed, {
+          message: error instanceof Error ? error.message : copy.value.notify.invalidJson,
+        }),
+        'error',
+      )
     }
     input.value = ''
   }
@@ -821,9 +869,9 @@ async function exportPng() {
     link.download = `wbs-gantt-${todayISO()}.png`
     link.href = dataUrl
     link.click()
-    notify('甘特图图片已导出')
+    notify(copy.value.notify.pngExported)
   } catch {
-    notify('导出图片失败，请稍后重试', 'error')
+    notify(copy.value.notify.pngExportFailed, 'error')
   }
 }
 
@@ -859,111 +907,179 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
 </script>
 
 <template>
-  <section ref="rootRef" class="gantt-component" :class="`skin-${skin}`">
-    <div class="gantt-toolbar" role="toolbar" aria-label="甘特图工具栏">
+  <section ref="rootRef" class="gantt-component" :class="`skin-${skin}`" :lang="activeLocale">
+    <div class="gantt-toolbar" role="toolbar" :aria-label="copy.toolbar.aria">
       <div class="toolbar-group">
-        <button class="tool-button" type="button" title="任务升级" :disabled="!canOutdent" @click="outdentTask">
+        <button
+          class="tool-button"
+          type="button"
+          :title="copy.toolbar.outdentTitle"
+          :disabled="!canOutdent"
+          @click="outdentTask"
+        >
           <ArrowUpToLine :size="17" />
-          <span>升级</span>
-        </button>
-        <button class="tool-button" type="button" title="任务降级" :disabled="!canIndent" @click="indentTask">
-          <ArrowDownToLine :size="17" />
-          <span>降级</span>
+          <span>{{ copy.toolbar.outdent }}</span>
         </button>
         <button
           class="tool-button"
           type="button"
-          title="插入同级任务"
+          :title="copy.toolbar.indentTitle"
+          :disabled="!canIndent"
+          @click="indentTask"
+        >
+          <ArrowDownToLine :size="17" />
+          <span>{{ copy.toolbar.indent }}</span>
+        </button>
+        <button
+          class="tool-button"
+          type="button"
+          :title="copy.toolbar.insertTitle"
           :disabled="readonly || !selectedTask"
           @click="insertTask('after')"
         >
           <Plus :size="17" />
-          <span>新增</span>
+          <span>{{ copy.toolbar.insert }}</span>
         </button>
         <button
           class="tool-button tool-button--danger"
           type="button"
-          title="删除任务"
+          :title="copy.toolbar.deleteTitle"
           :disabled="readonly || !selectedTask"
           @click="requestDelete()"
         >
           <Trash2 :size="17" />
-          <span>删除</span>
+          <span>{{ copy.toolbar.delete }}</span>
         </button>
       </div>
 
       <div class="toolbar-divider"></div>
 
       <div class="toolbar-group">
-        <button class="tool-button" type="button" title="保存任务顺序" :disabled="readonly" @click="saveOrder">
+        <button
+          class="tool-button"
+          type="button"
+          :title="copy.toolbar.saveOrderTitle"
+          :disabled="readonly"
+          @click="saveOrder"
+        >
           <Save :size="17" />
-          <span>保存顺序</span>
-        </button>
-        <button class="tool-button" type="button" title="任务导入" :disabled="readonly" @click="chooseImport">
-          <Upload :size="17" />
-          <span>导入</span>
-        </button>
-        <button class="tool-button" type="button" title="导出甘特图为 PNG" @click="exportPng">
-          <Download :size="17" />
-          <span>导出甘特图</span>
-        </button>
-      </div>
-
-      <div class="toolbar-divider"></div>
-
-      <div class="toolbar-group">
-        <button class="tool-button" type="button" title="显示所有任务并适应窗口" @click="showAllTasks">
-          <Maximize2 :size="17" />
-          <span>显示全部</span>
+          <span>{{ copy.toolbar.saveOrder }}</span>
         </button>
         <button
           class="tool-button"
           type="button"
-          title="显示关键路径"
+          :title="copy.toolbar.importTitle"
+          :disabled="readonly"
+          @click="chooseImport"
+        >
+          <Upload :size="17" />
+          <span>{{ copy.toolbar.import }}</span>
+        </button>
+        <button class="tool-button" type="button" :title="copy.toolbar.exportTitle" @click="exportPng">
+          <Download :size="17" />
+          <span>{{ copy.toolbar.export }}</span>
+        </button>
+      </div>
+
+      <div class="toolbar-divider"></div>
+
+      <div class="toolbar-group">
+        <button class="tool-button" type="button" :title="copy.toolbar.showAllTitle" @click="showAllTasks">
+          <Maximize2 :size="17" />
+          <span>{{ copy.toolbar.showAll }}</span>
+        </button>
+        <button
+          class="tool-button"
+          type="button"
+          :title="copy.toolbar.criticalTitle"
           :class="{ 'is-active': showCritical }"
           :aria-pressed="showCritical"
           @click="showCritical = !showCritical"
         >
           <Route :size="17" />
-          <span>关键路径</span>
-        </button>
-        <button class="tool-button" type="button" title="管理和计划工作量" @click="workloadDialogOpen = true">
-          <BarChart3 :size="17" />
-          <span>工作量</span>
+          <span>{{ copy.toolbar.critical }}</span>
         </button>
         <button
           class="tool-button"
           type="button"
-          title="只显示进度小于 30% 的任务"
+          :title="copy.toolbar.workloadTitle"
+          @click="workloadDialogOpen = true"
+        >
+          <BarChart3 :size="17" />
+          <span>{{ copy.toolbar.workload }}</span>
+        </button>
+        <button
+          class="tool-button"
+          type="button"
+          :title="copy.toolbar.progressFilterTitle"
           :class="{ 'is-active': progressOnly }"
           :aria-pressed="progressOnly"
           @click="toggleProgressFilter"
         >
           <Filter :size="17" />
-          <span>进度 &lt; 30%</span>
+          <span>{{ copy.toolbar.progressFilter }}</span>
         </button>
-        <button class="tool-button" type="button" title="切换到最后一个任务" @click="scrollToLatestTask">
+        <button class="tool-button" type="button" :title="copy.toolbar.latestTitle" @click="scrollToLatestTask">
           <LocateFixed :size="17" />
-          <span>最后任务</span>
+          <span>{{ copy.toolbar.latest }}</span>
         </button>
       </div>
 
       <div class="toolbar-spacer"></div>
 
       <div class="toolbar-group toolbar-group--view">
-        <button class="icon-button" type="button" title="缩小时间刻度" aria-label="缩小时间刻度" @click="zoomOut">
+        <button
+          class="tool-button language-tool"
+          type="button"
+          :title="activeLocale === 'zh-CN' ? copy.language.switchToEnglish : copy.language.switchToChinese"
+          :aria-label="activeLocale === 'zh-CN' ? copy.language.switchToEnglish : copy.language.switchToChinese"
+          @click="toggleLocale"
+        >
+          <Languages :size="17" />
+          <span>{{ activeLocale === 'zh-CN' ? copy.language.enShort : copy.language.zhShort }}</span>
+        </button>
+        <button
+          class="icon-button"
+          type="button"
+          :title="copy.toolbar.zoomOutTitle"
+          :aria-label="copy.toolbar.zoomOutTitle"
+          @click="zoomOut"
+        >
           <ZoomOut :size="17" />
         </button>
-        <button class="icon-button" type="button" title="放大时间刻度" aria-label="放大时间刻度" @click="zoomIn">
+        <button
+          class="icon-button"
+          type="button"
+          :title="copy.toolbar.zoomInTitle"
+          :aria-label="copy.toolbar.zoomInTitle"
+          @click="zoomIn"
+        >
           <ZoomIn :size="17" />
         </button>
-        <button class="icon-button" type="button" title="换肤" aria-label="换肤" @click="cycleSkin">
+        <button
+          class="icon-button"
+          type="button"
+          :title="copy.toolbar.themeTitle"
+          :aria-label="copy.toolbar.themeTitle"
+          @click="cycleSkin"
+        >
           <Palette :size="17" />
         </button>
         <label class="search-box">
           <Search :size="15" />
-          <input v-model="searchQuery" type="search" placeholder="输入任务名查找..." aria-label="搜索任务" />
-          <button v-if="searchQuery" type="button" title="清空搜索" aria-label="清空搜索" @click="searchQuery = ''">
+          <input
+            v-model="searchQuery"
+            type="search"
+            :placeholder="copy.toolbar.searchPlaceholder"
+            :aria-label="copy.toolbar.searchAria"
+          />
+          <button
+            v-if="searchQuery"
+            type="button"
+            :title="copy.toolbar.clearSearch"
+            :aria-label="copy.toolbar.clearSearch"
+            @click="searchQuery = ''"
+          >
             <X :size="14" />
           </button>
         </label>
@@ -978,13 +1094,24 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
     </div>
 
     <div class="gantt-workspace">
-      <aside v-if="!leftCollapsed" class="task-grid-pane" :style="{ width: `${leftWidth}px` }" aria-label="任务结构表">
+      <aside
+        v-if="!leftCollapsed"
+        class="task-grid-pane"
+        :style="{ width: `${leftWidth}px` }"
+        :aria-label="copy.grid.aria"
+      >
         <div class="pane-heading">
           <div>
-            <strong>任务</strong>
-            <span>{{ visibleTasks.length }} / {{ tasks.length }} 项</span>
+            <strong>{{ copy.grid.title }}</strong>
+            <span>{{ formatMessage(copy.grid.count, { visible: visibleTasks.length, total: tasks.length }) }}</span>
           </div>
-          <button class="icon-button icon-button--subtle" type="button" title="收起任务表" @click="toggleLeftPane">
+          <button
+            class="icon-button icon-button--subtle"
+            type="button"
+            :title="copy.grid.collapse"
+            :aria-label="copy.grid.collapse"
+            @click="toggleLeftPane"
+          >
             <PanelLeftClose :size="16" />
           </button>
         </div>
@@ -1024,15 +1151,17 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
                     v-if="isParent(task.id)"
                     class="tree-toggle"
                     type="button"
-                    :title="isExpanded(task.id) ? '收起子任务' : '展开子任务'"
+                    :title="isExpanded(task.id) ? copy.grid.collapseChildren : copy.grid.expandChildren"
                     @click="toggleExpand(task.id, $event)"
                   >
                     <component :is="isExpanded(task.id) ? ChevronDown : ChevronRight" :size="14" />
                   </button>
                   <span v-else class="tree-spacer"></span>
                   <span class="task-name">{{ task.name }}</span>
-                  <span v-if="task.isMilestone" class="micro-tag micro-tag--milestone">里程碑</span>
-                  <span v-if="task.pubstate === 1" class="lock-dot" title="已发布"></span>
+                  <span v-if="task.isMilestone" class="micro-tag micro-tag--milestone">
+                    {{ copy.grid.milestone }}
+                  </span>
+                  <span v-if="task.pubstate === 1" class="lock-dot" :title="copy.grid.published"></span>
                 </div>
                 <div
                   v-else
@@ -1056,32 +1185,42 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
                         'type-chip--qa': task.type === '质量保证',
                       }"
                     >
-                      {{ task.type }}
+                      {{ enumLabel(copy.enums.taskTypes, task.type) }}
                     </span>
                   </template>
                   <template v-else-if="column.key === 'resources'">
                     <span :title="resourceNames(task)">{{ resourceNames(task) }}</span>
                   </template>
-                  <template v-else-if="column.key === 'workload'">{{ task.workload }} 人时</template>
+                  <template v-else-if="column.key === 'workload'">
+                    {{ formatMessage(copy.grid.hours, { value: task.workload }) }}
+                  </template>
                   <template v-else-if="column.key === 'duration'">{{ task.duration }}</template>
-                  <template v-else-if="column.key === 'start'">{{ formatChineseDate(task.startDate) }}</template>
-                  <template v-else-if="column.key === 'end'">{{ formatChineseDate(task.endDate) }}</template>
+                  <template v-else-if="column.key === 'start'">
+                    {{ formatDisplayDate(task.startDate, activeLocale) }}
+                  </template>
+                  <template v-else-if="column.key === 'end'">
+                    {{ formatDisplayDate(task.endDate, activeLocale) }}
+                  </template>
                   <template v-else-if="column.key === 'front'">{{ predecessorOrders(task) }}</template>
                   <template v-else-if="column.key === 'actualStart'">{{
-                    formatChineseDate(task.actualStartDate)
+                    formatDisplayDate(task.actualStartDate, activeLocale)
                   }}</template>
                   <template v-else-if="column.key === 'actualEnd'">{{
-                    formatChineseDate(task.actualEndDate)
+                    formatDisplayDate(task.actualEndDate, activeLocale)
                   }}</template>
-                  <template v-else-if="column.key === 'realWorkload'">{{ task.realWorkload }} 人时</template>
+                  <template v-else-if="column.key === 'realWorkload'">
+                    {{ formatMessage(copy.grid.hours, { value: task.realWorkload }) }}
+                  </template>
                   <template v-else-if="column.key === 'pubstate'">
                     <span class="status-pill" :class="task.pubstate === 1 ? 'is-published' : 'is-draft'">
-                      {{ task.pubstate === 1 ? '已发布' : '未发布' }}
+                      {{
+                        task.pubstate === 1 ? copy.properties.general.published : copy.properties.general.unpublished
+                      }}
                     </span>
                   </template>
                   <template v-else-if="column.key === 'state'">
                     <span class="status-pill" :class="task.state === 1 ? 'is-done' : 'is-open'">
-                      {{ task.state === 1 ? '已完成' : '未完成' }}
+                      {{ task.state === 1 ? copy.properties.general.completed : copy.properties.general.incomplete }}
                     </span>
                   </template>
                 </div>
@@ -1089,7 +1228,7 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
             </div>
             <div v-if="visibleTasks.length === 0" class="grid-empty">
               <CircleAlert :size="20" />
-              <span>没有符合筛选条件的任务</span>
+              <span>{{ copy.grid.empty }}</span>
             </div>
           </div>
         </div>
@@ -1100,7 +1239,7 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
         class="pane-splitter"
         role="separator"
         aria-orientation="vertical"
-        title="拖动调整任务表宽度"
+        :title="copy.grid.resizeTitle"
         @pointerdown="startSplitterDrag"
       ></div>
 
@@ -1111,19 +1250,24 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
               v-if="leftCollapsed"
               class="icon-button icon-button--subtle"
               type="button"
-              title="展开任务表"
+              :title="copy.grid.expand"
+              :aria-label="copy.grid.expand"
               @click="toggleLeftPane"
             >
               <PanelLeftOpen :size="16" />
             </button>
             <div>
-              <strong>甘特图</strong>
-              <span>{{ formatShortDate(rangeStart) }} — {{ formatChineseDate(rangeEnd) }}</span>
+              <strong>{{ copy.timeline.title }}</strong>
+              <span>
+                {{ formatShortDate(rangeStart, activeLocale) }} — {{ formatDisplayDate(rangeEnd, activeLocale) }}
+              </span>
             </div>
           </div>
           <div class="pane-heading__meta">
-            <span>今日 {{ formatChineseDate(todayISO()) }}</span>
-            <button class="text-button" type="button" @click="scrollToToday">回到今天</button>
+            <span>{{
+              formatMessage(copy.timeline.todayDate, { date: formatDisplayDate(todayISO(), activeLocale) })
+            }}</span>
+            <button class="text-button" type="button" @click="scrollToToday">{{ copy.timeline.backToday }}</button>
           </div>
         </div>
 
@@ -1149,7 +1293,7 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
                   :style="{ left: `${tick.index * dayWidth}px`, width: `${tick.width}px` }"
                 >
                   <b>{{ Number(tick.date.slice(5, 7)) }}/{{ Number(tick.date.slice(8, 10)) }}</b>
-                  <small v-if="dayWidth >= 12">周{{ weekdayShort(tick.date) }}</small>
+                  <small v-if="dayWidth >= 12">{{ weekdayLabel(tick.date, activeLocale) }}</small>
                 </span>
               </div>
             </div>
@@ -1182,7 +1326,7 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
               ></div>
 
               <div v-if="todayX >= 0" class="today-line" :style="{ left: `${todayX + dayWidth / 2}px` }">
-                <span>今天</span>
+                <span>{{ copy.timeline.today }}</span>
               </div>
 
               <svg
@@ -1229,7 +1373,7 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
                     top: `${rowTop(task.id) + ROW_HEIGHT / 2 - 9}px`,
                   }"
                   :data-row-task-id="task.id"
-                  :title="`${task.name} · ${formatChineseDate(task.startDate)}`"
+                  :title="`${task.name} · ${formatDisplayDate(task.startDate, activeLocale)}`"
                   @pointerdown="beginBarDrag($event, task, 'move')"
                   @click.stop="selectTask(task.id)"
                   @dblclick.stop="openProperties(task)"
@@ -1254,7 +1398,7 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
                     width: `${geometryFor(task).width}px`,
                   }"
                   :data-row-task-id="task.id"
-                  :title="`${task.name} · ${formatShortDate(taskStart(task))} — ${formatShortDate(taskEnd(task))} · ${task.percentDone}%`"
+                  :title="`${task.name} · ${formatShortDate(taskStart(task), activeLocale)} — ${formatShortDate(taskEnd(task), activeLocale)} · ${task.percentDone}%`"
                   @pointerdown="beginBarDrag($event, task, 'move')"
                   @click.stop="selectTask(task.id)"
                   @dblclick.stop="openProperties(task)"
@@ -1265,22 +1409,26 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
                     <template v-else>{{ task.percentDone }}%</template>
                   </span>
                   <template v-if="!isParent(task.id)">
-                    <span v-if="task.assignments.length > 0" class="resource-mark" title="已分配资源"></span>
+                    <span
+                      v-if="task.assignments.length > 0"
+                      class="resource-mark"
+                      :title="copy.timeline.resourceAssigned"
+                    ></span>
                     <span
                       class="bar-handle bar-handle--left"
-                      title="调整开始日期"
+                      :title="copy.timeline.resizeStartTitle"
                       @pointerdown.stop="beginBarDrag($event, task, 'resize-start')"
                     ></span>
                     <span
                       class="bar-handle bar-handle--right"
-                      title="调整结束日期"
+                      :title="copy.timeline.resizeEndTitle"
                       @pointerdown.stop="beginBarDrag($event, task, 'resize-end')"
                     ></span>
                     <button
                       class="link-handle"
                       type="button"
-                      title="拖动创建完成-开始依赖"
-                      aria-label="拖动创建依赖"
+                      :title="copy.timeline.linkTitle"
+                      :aria-label="copy.timeline.linkAria"
                       @pointerdown.stop="beginDependencyLink($event, task)"
                     ></button>
                   </template>
@@ -1304,18 +1452,21 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
           <span class="status-dot"></span>
           <strong>{{ selectedTask.wbsCode }}</strong>
           <span>{{ selectedTask.name }}</span>
-          <small>{{ formatShortDate(selectedTask.startDate) }} — {{ formatShortDate(selectedTask.endDate) }}</small>
+          <small>
+            {{ formatShortDate(selectedTask.startDate, activeLocale) }} —
+            {{ formatShortDate(selectedTask.endDate, activeLocale) }}
+          </small>
         </template>
         <template v-else>
-          <span>未选择任务</span>
+          <span>{{ copy.status.none }}</span>
         </template>
       </div>
       <div class="status-meta">
-        <span>{{ tasks.length }} 个任务</span>
-        <span>{{ dependencies.length }} 条依赖</span>
-        <span v-if="showCritical">关键任务 {{ criticalPathSize }} 个</span>
-        <span>日宽 {{ dayWidth }}px</span>
-        <span v-if="readonly" class="readonly-badge"><CircleAlert :size="13" />只读模式</span>
+        <span>{{ formatMessage(copy.status.tasks, { count: tasks.length }) }}</span>
+        <span>{{ formatMessage(copy.status.dependencies, { count: dependencies.length }) }}</span>
+        <span v-if="showCritical">{{ formatMessage(copy.status.critical, { count: criticalPathSize }) }}</span>
+        <span>{{ formatMessage(copy.status.dayWidth, { width: dayWidth }) }}</span>
+        <span v-if="readonly" class="readonly-badge"><CircleAlert :size="13" />{{ copy.status.readonly }}</span>
       </div>
     </footer>
 
@@ -1327,11 +1478,11 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
     >
       <button type="button" role="menuitem" @click="insertTask('before')">
         <Plus :size="15" />
-        向上插入记录
+        {{ copy.menu.insertBefore }}
       </button>
       <button type="button" role="menuitem" @click="insertTask('after')">
         <Plus :size="15" />
-        向下插入记录
+        {{ copy.menu.insertAfter }}
       </button>
       <button
         type="button"
@@ -1340,16 +1491,16 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
         @click="requestDelete(taskMap.get(contextMenu.taskId))"
       >
         <Trash2 :size="15" />
-        删除
+        {{ copy.menu.delete }}
       </button>
       <button type="button" role="menuitem" @click="openProperties()">
         <Pencil :size="15" />
-        任务属性
+        {{ copy.menu.properties }}
       </button>
       <div class="context-menu__separator"></div>
       <button type="button" role="menuitem" @click="togglePublish()">
         <Check :size="15" />
-        {{ taskMap.get(contextMenu.taskId)?.pubstate === 1 ? '取消已发布' : '任务发布' }}
+        {{ taskMap.get(contextMenu.taskId)?.pubstate === 1 ? copy.menu.unpublish : copy.menu.publish }}
       </button>
     </div>
 
@@ -1359,6 +1510,7 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
       :tasks="tasks"
       :resources="resources"
       :dependencies="dependencies"
+      :locale="activeLocale"
       @close="propertiesTaskId = null"
       @save="saveProperties"
     />
@@ -1367,6 +1519,7 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
       v-if="workloadDialogOpen"
       :resources="resources"
       :tasks="tasks"
+      :locale="activeLocale"
       @close="workloadDialogOpen = false"
     />
 
@@ -1381,7 +1534,7 @@ defineExpose({ zoomToFit, scrollToToday, expandAll })
             <p>{{ confirmState.message }}</p>
           </div>
           <div class="dialog-actions">
-            <button class="button" type="button" @click="confirmState = null">取消</button>
+            <button class="button" type="button" @click="confirmState = null">{{ copy.common.cancel }}</button>
             <button class="button button--danger" type="button" @click="confirmState.action">
               {{ confirmState.confirmLabel }}
             </button>

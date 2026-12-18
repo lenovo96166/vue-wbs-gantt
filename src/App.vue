@@ -17,9 +17,97 @@ import {
 import { computed, ref, watch } from 'vue'
 import VueWbsGantt from './components/VueWbsGantt.vue'
 import { createDemoDataset } from './data/demo'
-import type { Dependency, ProjectDataset, Resource, Task } from './types/gantt'
+import { formatMessage } from './i18n'
+import type { Dependency, GanttLocale, ProjectDataset, Resource, Task } from './types/gantt'
 
 const STORAGE_KEY = 'vue-wbs-gantt:demo:v1'
+const LOCALE_KEY = 'vue-wbs-gantt:demo:locale'
+
+const APP_MESSAGES = {
+  'zh-CN': {
+    subtitle: '开源项目计划组件',
+    currentProject: '当前项目',
+    projectName: '研发项目管理平台建设',
+    overviewAria: '项目概览',
+    tasks: '任务',
+    completedLeaf: '已完成叶子任务',
+    overallProgress: '整体进度',
+    plannedWorkload: '计划工作量',
+    hours: '人时',
+    teamMembers: '项目成员',
+    permissionsAria: '权限模式',
+    owner: '负责人',
+    readonly: '只读',
+    resetTitle: '恢复演示数据',
+    reset: '重置演示',
+    breadcrumbAria: '当前位置',
+    projectManagement: '项目管理',
+    projectPlanning: '项目计划',
+    ganttWbs: '甘特图（WBS）',
+    savedLocally: '本地自动保存 {time}',
+    closeNotification: '关闭通知',
+    resetDialogAria: '重置演示数据',
+    resetDialogTitle: '重置演示数据',
+    resetDialogText: '当前浏览器中的任务、依赖和资源修改会被初始演示数据覆盖，此操作不可撤销。',
+    cancel: '取消',
+    confirmReset: '确认重置',
+    toastReadonly: '已切换为只读模式，浏览和导出不受影响',
+    toastOwner: '已切换为项目负责人模式，可编辑任务与依赖',
+    toastReset: '演示项目已恢复为初始数据',
+    languageAria: '切换界面语言',
+    zhLabel: '中文',
+    enLabel: 'English',
+    zhShort: '中',
+    enShort: 'EN',
+  },
+  'en-US': {
+    subtitle: 'Open-source project scheduling component',
+    currentProject: 'Current Project',
+    projectName: 'R&D Project Management Platform',
+    overviewAria: 'Project overview',
+    tasks: 'Tasks',
+    completedLeaf: 'Completed leaf tasks',
+    overallProgress: 'Overall progress',
+    plannedWorkload: 'Planned workload',
+    hours: 'h',
+    teamMembers: 'Team members',
+    permissionsAria: 'Permission mode',
+    owner: 'Owner',
+    readonly: 'Read-only',
+    resetTitle: 'Restore demo data',
+    reset: 'Reset demo',
+    breadcrumbAria: 'Breadcrumb',
+    projectManagement: 'Project Management',
+    projectPlanning: 'Project Planning',
+    ganttWbs: 'Gantt Chart (WBS)',
+    savedLocally: 'Saved locally {time}',
+    closeNotification: 'Close notification',
+    resetDialogAria: 'Reset demo data',
+    resetDialogTitle: 'Reset Demo Data',
+    resetDialogText:
+      'Changes to tasks, dependencies, and resources in this browser will be replaced with the initial demo data. This cannot be undone.',
+    cancel: 'Cancel',
+    confirmReset: 'Reset',
+    toastReadonly: 'Switched to read-only mode. Browsing and export remain available.',
+    toastOwner: 'Switched to project owner mode. Tasks and dependencies can be edited.',
+    toastReset: 'Demo data restored to its initial state',
+    languageAria: 'Switch interface language',
+    zhLabel: 'Chinese',
+    enLabel: 'English',
+    zhShort: '中',
+    enShort: 'EN',
+  },
+} as const
+
+type AppMessages = { [K in keyof (typeof APP_MESSAGES)['zh-CN']]: string }
+
+function loadLocale(): GanttLocale {
+  try {
+    return localStorage.getItem(LOCALE_KEY) === 'en-US' ? 'en-US' : 'zh-CN'
+  } catch {
+    return 'zh-CN'
+  }
+}
 
 interface StoredDataset extends ProjectDataset {
   version: 1
@@ -58,6 +146,7 @@ const initialDataset = loadDataset()
 const tasks = ref<Task[]>(initialDataset.tasks)
 const dependencies = ref<Dependency[]>(initialDataset.dependencies)
 const resources = ref<Resource[]>(initialDataset.resources)
+const locale = ref<GanttLocale>(loadLocale())
 const readonly = ref(false)
 const resetDialogOpen = ref(false)
 const datasetVersion = ref(0)
@@ -65,6 +154,7 @@ const savedAt = ref(new Date())
 const toasts = ref<ToastItem[]>([])
 let toastId = 0
 
+const appCopy = computed<AppMessages>(() => APP_MESSAGES[locale.value])
 const parentIds = computed(() => new Set(tasks.value.map((task) => task.parentId).filter(Boolean) as string[]))
 const leafTasks = computed(() => tasks.value.filter((task) => !parentIds.value.has(task.id)))
 const overallProgress = computed(() => {
@@ -77,7 +167,7 @@ const totalWorkload = computed(() =>
   leafTasks.value.reduce((sum, task) => sum + task.assignments.reduce((inner, item) => inner + item.units, 0), 0),
 )
 const savedTime = computed(() =>
-  savedAt.value.toLocaleTimeString('zh-CN', {
+  savedAt.value.toLocaleTimeString(locale.value, {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -85,6 +175,19 @@ const savedTime = computed(() =>
   }),
 )
 const completedTasks = computed(() => leafTasks.value.filter((task) => task.state === 1).length)
+
+watch(
+  locale,
+  (value) => {
+    try {
+      localStorage.setItem(LOCALE_KEY, value)
+    } catch {
+      // The locale still applies for the current session when storage is unavailable.
+    }
+    if (typeof document !== 'undefined') document.documentElement.lang = value
+  },
+  { immediate: true },
+)
 
 watch(
   [tasks, dependencies, resources],
@@ -112,7 +215,7 @@ function pushToast(message: string, tone: ToastItem['tone'] = 'info') {
 function setReadonly(value: boolean) {
   if (readonly.value === value) return
   readonly.value = value
-  pushToast(value ? '已切换为只读模式，浏览和导出不受影响' : '已切换为项目负责人模式，可编辑任务与依赖', 'info')
+  pushToast(value ? appCopy.value.toastReadonly : appCopy.value.toastOwner, 'info')
 }
 
 function resetDemo() {
@@ -122,7 +225,7 @@ function resetDemo() {
   resources.value = next.resources
   datasetVersion.value += 1
   resetDialogOpen.value = false
-  pushToast('演示项目已恢复为初始数据', 'success')
+  pushToast(appCopy.value.toastReset, 'success')
 }
 
 const toastIcons = {
@@ -134,81 +237,102 @@ const toastIcons = {
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :lang="locale">
     <header class="app-header">
       <div class="brand-block">
         <span class="brand-mark"><BarChart3 :size="22" /></span>
         <div>
           <strong>Vue WBS Gantt</strong>
-          <small>开源项目计划组件</small>
+          <small>{{ appCopy.subtitle }}</small>
         </div>
       </div>
 
       <div class="project-block">
         <span class="project-icon"><BriefcaseBusiness :size="18" /></span>
         <div>
-          <small>当前项目</small>
-          <strong>研发项目管理平台建设</strong>
+          <small>{{ appCopy.currentProject }}</small>
+          <strong>{{ appCopy.projectName }}</strong>
         </div>
       </div>
 
-      <div class="header-metrics" aria-label="项目概览">
+      <div class="header-metrics" :aria-label="appCopy.overviewAria">
         <div>
-          <span>任务</span>
+          <span>{{ appCopy.tasks }}</span>
           <strong>{{ tasks.length }}</strong>
         </div>
         <div>
-          <span>已完成叶子任务</span>
+          <span>{{ appCopy.completedLeaf }}</span>
           <strong>{{ completedTasks }} / {{ leafTasks.length }}</strong>
         </div>
         <div>
-          <span>整体进度</span>
+          <span>{{ appCopy.overallProgress }}</span>
           <strong>{{ overallProgress }}%</strong>
         </div>
         <div>
-          <span>计划工作量</span>
-          <strong>{{ totalWorkload.toFixed(0) }} <small>人时</small></strong>
+          <span>{{ appCopy.plannedWorkload }}</span>
+          <strong
+            >{{ totalWorkload.toFixed(0) }} <small>{{ appCopy.hours }}</small></strong
+          >
         </div>
         <div>
-          <span>项目成员</span>
+          <span>{{ appCopy.teamMembers }}</span>
           <strong><Users :size="14" /> {{ resources.length }}</strong>
         </div>
       </div>
 
       <div class="header-actions">
-        <div class="mode-switch" role="group" aria-label="权限模式">
+        <div class="mode-switch language-switch" role="group" :aria-label="appCopy.languageAria">
+          <button
+            type="button"
+            :class="{ 'is-active': locale === 'zh-CN' }"
+            :title="appCopy.zhLabel"
+            @click="locale = 'zh-CN'"
+          >
+            {{ appCopy.zhShort }}
+          </button>
+          <button
+            type="button"
+            :class="{ 'is-active': locale === 'en-US' }"
+            :title="appCopy.enLabel"
+            @click="locale = 'en-US'"
+          >
+            {{ appCopy.enShort }}
+          </button>
+        </div>
+        <div class="mode-switch" role="group" :aria-label="appCopy.permissionsAria">
           <button type="button" :class="{ 'is-active': !readonly }" @click="setReadonly(false)">
             <ShieldCheck :size="15" />
-            负责人
+            {{ appCopy.owner }}
           </button>
           <button type="button" :class="{ 'is-active': readonly }" @click="setReadonly(true)">
             <Lock :size="15" />
-            只读
+            {{ appCopy.readonly }}
           </button>
         </div>
-        <button class="button" type="button" title="恢复演示数据" @click="resetDialogOpen = true">
+        <button class="button" type="button" :title="appCopy.resetTitle" @click="resetDialogOpen = true">
           <RotateCcw :size="15" />
-          重置演示
+          {{ appCopy.reset }}
         </button>
       </div>
     </header>
 
-    <nav class="app-breadcrumb" aria-label="当前位置">
+    <nav class="app-breadcrumb" :aria-label="appCopy.breadcrumbAria">
       <div class="breadcrumb-path">
-        <span>项目管理</span>
+        <span>{{ appCopy.projectManagement }}</span>
         <ChevronRight :size="14" />
-        <span>项目计划</span>
+        <span>{{ appCopy.projectPlanning }}</span>
         <ChevronRight :size="14" />
-        <strong>甘特图（WBS）</strong>
+        <strong>{{ appCopy.ganttWbs }}</strong>
       </div>
       <div class="save-state">
         <Clock3 :size="14" />
-        <span>本地自动保存 {{ savedTime }}</span>
+        <span>{{ formatMessage(appCopy.savedLocally, { time: savedTime }) }}</span>
       </div>
     </nav>
 
     <VueWbsGantt
       :key="datasetVersion"
+      v-model:locale="locale"
       v-model:tasks="tasks"
       v-model:dependencies="dependencies"
       v-model:resources="resources"
@@ -222,7 +346,11 @@ const toastIcons = {
           <div v-for="toast in toasts" :key="toast.id" class="toast-item" :class="`toast-item--${toast.tone}`">
             <component :is="toastIcons[toast.tone]" :size="17" />
             <span>{{ toast.message }}</span>
-            <button type="button" aria-label="关闭通知" @click="toasts = toasts.filter((item) => item.id !== toast.id)">
+            <button
+              type="button"
+              :aria-label="appCopy.closeNotification"
+              @click="toasts = toasts.filter((item) => item.id !== toast.id)"
+            >
               <X :size="14" />
             </button>
           </div>
@@ -230,17 +358,19 @@ const toastIcons = {
       </div>
 
       <div v-if="resetDialogOpen" class="modal-backdrop" @mousedown.self="resetDialogOpen = false">
-        <section class="confirm-dialog" role="alertdialog" aria-modal="true" aria-label="重置演示数据">
+        <section class="confirm-dialog" role="alertdialog" aria-modal="true" :aria-label="appCopy.resetDialogAria">
           <div class="confirm-dialog__icon">
             <AlertTriangle :size="22" />
           </div>
           <div>
-            <h3>重置演示数据</h3>
-            <p>当前浏览器中的任务、依赖和资源修改会被初始演示数据覆盖，此操作不可撤销。</p>
+            <h3>{{ appCopy.resetDialogTitle }}</h3>
+            <p>{{ appCopy.resetDialogText }}</p>
           </div>
           <div class="dialog-actions">
-            <button class="button" type="button" @click="resetDialogOpen = false">取消</button>
-            <button class="button button--danger" type="button" @click="resetDemo">确认重置</button>
+            <button class="button" type="button" @click="resetDialogOpen = false">{{ appCopy.cancel }}</button>
+            <button class="button button--danger" type="button" @click="resetDemo">
+              {{ appCopy.confirmReset }}
+            </button>
           </div>
         </section>
       </div>

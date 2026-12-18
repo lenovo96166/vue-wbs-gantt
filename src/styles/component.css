@@ -273,6 +273,12 @@
   font-weight: 600;
 }
 
+.language-tool {
+  min-width: 50px;
+  justify-content: center;
+  font-weight: 650;
+}
+
 .tool-button:disabled {
   opacity: 0.38;
 }
@@ -373,6 +379,13 @@
 
 .pane-heading > div,
 .pane-heading__left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 7px;
+}
+
+.pane-heading__left > div {
   display: flex;
   align-items: center;
   min-width: 0;
@@ -1836,6 +1849,15 @@
     height: 42px;
     padding: 0;
     justify-content: center;
+  }
+
+  .tool-button.language-tool {
+    width: 52px;
+  }
+
+  .tool-button.language-tool span {
+    display: inline;
+    font-size: 11px;
   }
 
   .search-box {

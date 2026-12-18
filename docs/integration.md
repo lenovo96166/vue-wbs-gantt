@@ -56,6 +56,7 @@ npm install vue @lucide/vue html-to-image
 components/VueWbsGantt.vue
 components/TaskPropertiesDialog.vue
 components/WorkloadDialog.vue
+i18n.ts
 types/gantt.ts
 utils/date.ts
 utils/tree.ts
@@ -70,6 +71,7 @@ styles/component.css
 | `components/VueWbsGantt.vue`          | 甘特图主组件：工具条、WBS 树表、时间轴、拖拽和依赖交互        |
 | `components/TaskPropertiesDialog.vue` | 8 标签任务属性弹窗                                            |
 | `components/WorkloadDialog.vue`       | 资源分配与工作量统计弹窗                                      |
+| `i18n.ts`                             | 中英文界面词条、插值格式化与领域枚举显示映射                  |
 | `types/gantt.ts`                      | `Task`、`Dependency`、`Resource`、`ProjectDataset` 等领域类型 |
 | `utils/date.ts`                       | 本地日历日期和工作日计算                                      |
 | `utils/tree.ts`                       | WBS 建树、汇总、过滤与重排                                    |
@@ -99,11 +101,12 @@ import './styles/component.css'
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import VueWbsGantt, { type Dependency, type Resource, type Task } from 'vue-wbs-gantt'
+import VueWbsGantt, { type Dependency, type GanttLocale, type Resource, type Task } from 'vue-wbs-gantt'
 
 const tasks = ref<Task[]>([])
 const dependencies = ref<Dependency[]>([])
 const resources = ref<Resource[]>([])
+const locale = ref<GanttLocale>('zh-CN')
 const readonly = ref(false)
 
 function notify(message: string, tone?: 'info' | 'success' | 'warning' | 'error') {
@@ -114,6 +117,7 @@ function notify(message: string, tone?: 'info' | 'success' | 'warning' | 'error'
 <template>
   <div class="gantt-page">
     <VueWbsGantt
+      v-model:locale="locale"
       v-model:tasks="tasks"
       v-model:dependencies="dependencies"
       v-model:resources="resources"
@@ -150,10 +154,14 @@ npm 包用户直接使用上述导入方式。源码集成用户把前两行 imp
 | `v-model:tasks`        | `Task[]`                   | 扁平任务数组，通过 `parentId` 表示层级                       |
 | `v-model:dependencies` | `Dependency[]`             | 依赖关系，支持 `SS / SF / FS / FF`                           |
 | `v-model:resources`    | `Resource[]`               | 项目成员及可用容量                                           |
+| `v-model:locale`       | `'zh-CN' \| 'en-US'`       | 界面语言，默认 `zh-CN`；工具栏语言按钮会发出更新事件         |
 | `readonly`             | `boolean`                  | 只读模式，禁用任务、依赖和层级修改，保留浏览、搜索和导出     |
+| `@update:locale`       | `(locale) => void`         | 用户在组件内切换语言时触发                                   |
 | `@notify`              | `(message, tone?) => void` | 操作结果通知；`tone` 可为 `info / success / warning / error` |
 
 三个 `v-model` 对应组件内部 `defineModel`，用户操作会更新宿主传入的响应式数组。组件不会自动调用后端接口。
+
+`locale` 支持 `zh-CN` 与 `en-US`。组件工具栏内置语言按钮，用户点击时发出 `update:locale`；使用 `v-model:locale` 可以立即同步组件和宿主界面。任务名称、资源名称、备注等业务数据不会被自动翻译，只有界面文案、日期格式和内置枚举显示会随语言变化。
 
 ### 暴露方法
 

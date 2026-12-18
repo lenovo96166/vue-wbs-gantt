@@ -79,9 +79,50 @@ async function auditViewport(name, viewport) {
   return { name, metrics, errors }
 }
 
+async function auditEnglishViewport(name, viewport) {
+  const context = await browser.newContext({ viewport })
+  const page = await context.newPage()
+  const errors = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  await page.addInitScript(() => localStorage.setItem('vue-wbs-gantt:demo:locale', 'en-US'))
+  await page.goto(baseUrl, { waitUntil: 'networkidle' })
+  await page.locator('.gantt-component').waitFor()
+  await page.waitForTimeout(300)
+
+  const metrics = await page.evaluate(() => ({
+    bodyScrollWidth: document.body.scrollWidth,
+    viewportWidth: window.innerWidth,
+    toolbarLabel: document.querySelector('.gantt-toolbar')?.getAttribute('aria-label') ?? '',
+    headerText: document.querySelector('.task-grid-header')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    timelineHeading:
+      document.querySelector('.timeline-pane .pane-heading__left div')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    tasks: document.querySelectorAll('.task-grid-row').length,
+    bars: document.querySelectorAll('.task-bar').length,
+  }))
+
+  await page.screenshot({ path: path.join(artifactsDir, `${name}-en.png`), fullPage: true })
+  if (name === 'desktop') {
+    await page.locator('.task-grid-row', { hasText: '甘特图与依赖关系' }).first().dblclick()
+    await page.locator('.property-dialog').waitFor()
+    await page.screenshot({ path: path.join(artifactsDir, 'desktop-en-properties.png') })
+    await page.locator('.property-dialog .icon-button').first().click()
+
+    await page.locator('.tool-button', { hasText: 'Workload' }).click()
+    await page.locator('.workload-dialog').waitFor()
+    await page.screenshot({ path: path.join(artifactsDir, 'desktop-en-workload.png') })
+  }
+  await context.close()
+  return { name: `${name}-en`, metrics, errors }
+}
+
 const results = []
 results.push(await auditViewport('desktop', { width: 1440, height: 900 }))
 results.push(await auditViewport('mobile', { width: 390, height: 844 }))
+results.push(await auditEnglishViewport('desktop', { width: 1440, height: 900 }))
+results.push(await auditEnglishViewport('mobile', { width: 390, height: 844 }))
 await browser.close()
 
 console.log(JSON.stringify(results, null, 2))

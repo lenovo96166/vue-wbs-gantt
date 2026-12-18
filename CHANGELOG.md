@@ -12,6 +12,7 @@
 - 发布包内容校验脚本、`npm run verify` 全量门禁和官方 npm 源依赖审计。
 - 双语 README、CHANGELOG、CONTRIBUTING、SECURITY、CODE_OF_CONDUCT 与 `docs/` 纳入 npm 发布包。
 - 中英双语“项目管理口径与指标公式”文档，记录概念清单、计算公式、阈值和未实现边界。
+- 界面中英文切换：`locale` / `v-model:locale`、工具栏语言按钮、文档语言标签、日期与枚举值本地化，以及 Demo 的语言持久化。
 
 ### 修复
 

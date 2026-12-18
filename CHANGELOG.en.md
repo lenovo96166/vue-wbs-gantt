@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file. The format foll
 - Package content verification script, the full `npm run verify` release gate, and dependency audits against the official npm registry.
 - Bilingual README, CHANGELOG, CONTRIBUTING, SECURITY, and CODE_OF_CONDUCT files plus `docs/` in the npm tarball.
 - Bilingual "Project Management Model, Metrics, and Formulas" documentation covering concepts, formulas, thresholds, and current boundaries.
+- Chinese and English interface switching: `locale` / `v-model:locale`, toolbar language button, localized documentation labels, dates, and domain enum labels, plus persisted demo language selection.
 
 ### Fixed
 

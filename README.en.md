@@ -26,6 +26,7 @@ This is a clean-room MIT implementation. It contains no code from the original b
 - Project analysis: critical path highlighting, filtering tasks below 30% progress, task-name search, jump to the last task, and zoom to fit.
 - Editing experience: context menu, three skins, JSON import, PNG export, local autosave, and read-only mode.
 - Responsive layout: split view on desktop; timeline-first mobile layout with the task table in an expandable drawer.
+- Interface language: built-in Chinese (`zh-CN`) and English (`en-US`) switching through the `locale` prop, `v-model:locale`, and a toolbar toggle button.
 
 ## Quick Start
 
@@ -62,7 +63,7 @@ For detailed instructions, see [Getting Started and Demo](docs/getting-started.e
 The repository includes a fully interactive local demo. The development entry `src/App.vue` also acts as the demo shell. Run `npm run dev` and open `http://127.0.0.1:4173`.
 
 - Demo data lives in `src/data/demo.ts`: 27 tasks, 8 resources, and 20 dependencies, all fictional.
-- The demo shell renders the project summary at the top, switches between owner and read-only modes, and resets the demo. It also autosaves all three models to `localStorage`.
+- The demo shell renders the project summary at the top, switches between Chinese and English, toggles owner and read-only modes, and resets the demo. It also autosaves all three models and the language choice to `localStorage`.
 - The Gantt component itself provides search, progress filtering, skins, JSON import, PNG export, context menus, and task property editing.
 - On first load, or when stored data cannot be parsed, the initial demo dataset is loaded automatically. Clicking "Reset Demo" restores the initial state.
 - A GitHub Pages workflow is included at `.github/workflows/pages.yml`. Push to `main` and select GitHub Actions under Settings → Pages to publish the public demo. See [docs/preview.png](docs/preview.png) for a screenshot.
@@ -103,6 +104,7 @@ npm install vue @lucide/vue html-to-image
 components/VueWbsGantt.vue
 components/TaskPropertiesDialog.vue
 components/WorkloadDialog.vue
+i18n.ts
 types/gantt.ts
 utils/date.ts
 utils/tree.ts
@@ -124,11 +126,12 @@ import './styles/component.css' // adjust the path to match the host entry file
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import VueWbsGantt, { type Dependency, type Resource, type Task } from 'vue-wbs-gantt'
+import VueWbsGantt, { type Dependency, type GanttLocale, type Resource, type Task } from 'vue-wbs-gantt'
 
 const tasks = ref<Task[]>([])
 const dependencies = ref<Dependency[]>([])
 const resources = ref<Resource[]>([])
+const locale = ref<GanttLocale>('zh-CN')
 const readonly = ref(false)
 
 function notify(message: string, tone?: 'info' | 'success' | 'warning' | 'error') {
@@ -139,6 +142,7 @@ function notify(message: string, tone?: 'info' | 'success' | 'warning' | 'error'
 <template>
   <div class="gantt-page">
     <VueWbsGantt
+      v-model:locale="locale"
       v-model:tasks="tasks"
       v-model:dependencies="dependencies"
       v-model:resources="resources"
@@ -173,7 +177,9 @@ For a detailed walkthrough, see the [Integration Guide](docs/integration.en.md).
 | `v-model:tasks`        | `Task[]`                   | Flat task array; hierarchy is expressed through `parentId`                                                |
 | `v-model:dependencies` | `Dependency[]`             | Dependencies supporting `SS / SF / FS / FF`                                                               |
 | `v-model:resources`    | `Resource[]`               | Project members and their available capacity                                                              |
+| `v-model:locale`       | `'zh-CN' \| 'en-US'`       | Interface language, default `zh-CN`; the toolbar language button emits locale updates                     |
 | `readonly`             | `boolean`                  | Read-only mode; disables task, dependency, and hierarchy edits while keeping browsing, search, and export |
+| `@update:locale`       | `(locale) => void`         | Emitted when the user switches language inside the component                                              |
 | `@notify`              | `(message, tone?) => void` | Operation result notifications                                                                            |
 
 The component exposes three methods:

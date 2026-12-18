@@ -17,16 +17,19 @@ import {
 } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
-  DEPENDENCY_LABELS,
+  PRODUCT_TYPES,
   TASK_PHASES,
   TASK_PRIORITIES,
   TASK_TYPES,
   type AttachmentItem,
   type ChecklistTarget,
   type Dependency,
+  type DependencyType,
+  type GanttLocale,
   type Resource,
   type Task,
 } from '../types/gantt'
+import { GANTT_MESSAGES, formatMessage, localizeLabel } from '../i18n'
 import { businessDaysInclusive } from '../utils/date'
 import { getAncestorIds, getDescendantIds } from '../utils/tree'
 
@@ -35,6 +38,7 @@ const props = defineProps<{
   tasks: Task[]
   resources: Resource[]
   dependencies: Dependency[]
+  locale: GanttLocale
 }>()
 
 const emit = defineEmits<{
@@ -43,7 +47,9 @@ const emit = defineEmits<{
 }>()
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+const dependencyTypes: DependencyType[] = ['SS', 'SF', 'FS', 'FF']
 
+const copy = computed(() => GANTT_MESSAGES[props.locale])
 const draft = ref<Task>(clone(props.task))
 const dependencyDraft = ref<Dependency[]>(clone(props.dependencies))
 const activeTab = ref('general')
@@ -69,16 +75,16 @@ const blockedPredecessorIds = computed(() => {
 
 const tabs = computed(() => {
   const items = [
-    { id: 'general', label: '常规', icon: FileText },
-    { id: 'resources', label: '资源', icon: Users },
-    { id: 'products', label: '工作产品', icon: Package },
-    { id: 'attachments', label: '任务附件', icon: Paperclip },
+    { id: 'general', label: copy.value.properties.tabs.general, icon: FileText },
+    { id: 'resources', label: copy.value.properties.tabs.resources, icon: Users },
+    { id: 'products', label: copy.value.properties.tabs.products, icon: Package },
+    { id: 'attachments', label: copy.value.properties.tabs.attachments, icon: Paperclip },
   ]
-  if (hasReviewTab.value) items.push({ id: 'review', label: '评审对象', icon: ClipboardCheck })
-  if (hasQaTab.value) items.push({ id: 'qa', label: '评价对象', icon: ShieldCheck })
+  if (hasReviewTab.value) items.push({ id: 'review', label: copy.value.properties.tabs.review, icon: ClipboardCheck })
+  if (hasQaTab.value) items.push({ id: 'qa', label: copy.value.properties.tabs.qa, icon: ShieldCheck })
   items.push(
-    { id: 'predecessors', label: '前置任务', icon: GitBranch },
-    { id: 'description', label: '估计假设', icon: CalendarRange },
+    { id: 'predecessors', label: copy.value.properties.tabs.predecessors, icon: GitBranch },
+    { id: 'description', label: copy.value.properties.tabs.assumptions, icon: CalendarRange },
   )
   return items
 })
@@ -135,10 +141,10 @@ function addProduct() {
   draft.value.products.push({
     id: `p-${Date.now()}`,
     code: `${draft.value.wbsCode || 'WP'}-${draft.value.products.length + 1}`,
-    name: '新工作产品',
+    name: copy.value.properties.products.newName,
     type: '文档',
-    plannedScale: '1 份',
-    catalog: '项目文档库',
+    plannedScale: copy.value.properties.products.defaultScale,
+    catalog: copy.value.properties.products.defaultCatalog,
     description: '',
     tracked: true,
   })
@@ -186,7 +192,7 @@ function allowedPredecessors(currentId?: string) {
 function addPredecessor() {
   const candidates = allowedPredecessors()
   if (candidates.length === 0) {
-    validationMessage.value = '没有可继续添加的前置任务。'
+    validationMessage.value = copy.value.properties.validation.noPredecessors
     return
   }
   dependencyDraft.value.push({
@@ -203,30 +209,38 @@ function removePredecessor(id: string) {
 
 function getTaskName(id: string) {
   const task = props.tasks.find((item) => item.id === id)
-  return task ? `${task.wbsCode} ${task.name}` : '请选择前置任务'
+  return task ? `${task.wbsCode} ${task.name}` : copy.value.properties.predecessors.selectPlaceholder
+}
+
+function enumLabel(labels: Record<string, string>, value: string) {
+  return localizeLabel(labels, value)
+}
+
+function dependencyLabel(type: DependencyType) {
+  return localizeLabel(copy.value.enums.dependencies, type)
 }
 
 function validate(): boolean {
   validationMessage.value = ''
   if (!draft.value.name.trim()) {
-    validationMessage.value = '任务名称不能为空。'
+    validationMessage.value = copy.value.properties.validation.nameRequired
     return false
   }
   if (!draft.value.startDate || !draft.value.endDate) {
-    validationMessage.value = '计划开始和结束日期不能为空。'
+    validationMessage.value = copy.value.properties.validation.datesRequired
     return false
   }
   if (draft.value.startDate > draft.value.endDate) {
-    validationMessage.value = '计划开始日期不能晚于结束日期。'
+    validationMessage.value = copy.value.properties.validation.startAfterEnd
     return false
   }
   if (draft.value.assignments.some((item) => !item.resourceId)) {
-    validationMessage.value = '资源分配中存在未选择成员的行。'
+    validationMessage.value = copy.value.properties.validation.resourceRequired
     return false
   }
   const invalidDependency = currentDependencies.value.some((item) => !item.from)
   if (invalidDependency) {
-    validationMessage.value = '前置任务中存在未选择的任务。'
+    validationMessage.value = copy.value.properties.validation.predecessorRequired
     return false
   }
   return true
@@ -259,37 +273,51 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <Teleport to="body">
     <div class="modal-backdrop" @mousedown.self="$emit('close')">
-      <section ref="dialog" class="property-dialog" role="dialog" aria-modal="true" aria-label="操作任务" tabindex="-1">
+      <section
+        ref="dialog"
+        class="property-dialog"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="copy.properties.aria"
+        :lang="locale"
+        tabindex="-1"
+      >
         <header class="property-dialog__header">
           <div>
-            <span class="eyebrow">任务属性</span>
-            <h2>操作任务</h2>
+            <span class="eyebrow">{{ copy.properties.eyebrow }}</span>
+            <h2>{{ copy.properties.title }}</h2>
           </div>
-          <button class="icon-button" type="button" title="关闭" aria-label="关闭" @click="$emit('close')">
+          <button
+            class="icon-button"
+            type="button"
+            :title="copy.common.close"
+            :aria-label="copy.common.close"
+            @click="$emit('close')"
+          >
             <X :size="18" />
           </button>
         </header>
 
         <div class="property-dialog__identity">
           <label class="field">
-            <span>任务名称</span>
+            <span>{{ copy.properties.name }}</span>
             <input v-model="draft.name" type="text" maxlength="100" />
           </label>
           <label class="field field--compact">
-            <span>WBS 码</span>
+            <span>{{ copy.properties.wbsCode }}</span>
             <input v-model="draft.wbsCode" type="text" />
           </label>
           <label class="check-field">
             <input v-model="draft.isMilestone" type="checkbox" />
-            <span>标记为里程碑</span>
+            <span>{{ copy.properties.milestone }}</span>
           </label>
           <label class="check-field">
             <input v-model="draft.isPhase" type="checkbox" />
-            <span>标记为阶段</span>
+            <span>{{ copy.properties.phase }}</span>
           </label>
         </div>
 
-        <nav class="property-tabs" aria-label="任务属性标签">
+        <nav class="property-tabs" :aria-label="copy.properties.tabsAria">
           <button
             v-for="tab in tabs"
             :key="tab.id"
@@ -306,16 +334,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <div v-if="activeTab === 'general'" class="form-section">
             <div class="section-banner">
               <div>
-                <strong>任务信息</strong>
-                <span>定义任务分类、计划日期、成本与完成情况</span>
+                <strong>{{ copy.properties.general.title }}</strong>
+                <span>{{ copy.properties.general.description }}</span>
               </div>
-              <p class="form-hint">计划工作量等于各任务成员分配工作量之和</p>
+              <p class="form-hint">{{ copy.properties.general.hint }}</p>
             </div>
             <div class="form-grid">
               <label class="field">
-                <span>审批人</span>
+                <span>{{ copy.properties.general.approver }}</span>
                 <select v-model="draft.reviewerId">
-                  <option value="">未指定</option>
+                  <option value="">{{ copy.properties.general.unspecified }}</option>
                   <option value="r1">张明</option>
                   <option value="r2">李娜</option>
                   <option value="r3">王强</option>
@@ -327,74 +355,80 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 </select>
               </label>
               <label class="field">
-                <span>任务类型</span>
+                <span>{{ copy.properties.general.taskType }}</span>
                 <select v-model="draft.type">
-                  <option v-for="item in TASK_TYPES" :key="item" :value="item">{{ item }}</option>
+                  <option v-for="item in TASK_TYPES" :key="item" :value="item">
+                    {{ enumLabel(copy.enums.taskTypes, item) }}
+                  </option>
                 </select>
               </label>
               <label class="field">
-                <span>任务阶段</span>
+                <span>{{ copy.properties.general.phase }}</span>
                 <select v-model="draft.phase">
-                  <option v-for="item in TASK_PHASES" :key="item" :value="item">{{ item }}</option>
+                  <option v-for="item in TASK_PHASES" :key="item" :value="item">
+                    {{ enumLabel(copy.enums.taskPhases, item) }}
+                  </option>
                 </select>
               </label>
               <label class="field">
-                <span>优先级</span>
+                <span>{{ copy.properties.general.priority }}</span>
                 <select v-model="draft.priority">
-                  <option v-for="item in TASK_PRIORITIES" :key="item" :value="item">{{ item }}</option>
+                  <option v-for="item in TASK_PRIORITIES" :key="item" :value="item">
+                    {{ enumLabel(copy.enums.taskPriorities, item) }}
+                  </option>
                 </select>
               </label>
               <label class="field">
-                <span>计划开始时间</span>
+                <span>{{ copy.properties.general.plannedStart }}</span>
                 <input v-model="draft.startDate" type="date" :disabled="isSummary" />
               </label>
               <label class="field">
-                <span>计划结束时间</span>
+                <span>{{ copy.properties.general.plannedEnd }}</span>
                 <input v-model="draft.endDate" type="date" :disabled="isSummary" />
               </label>
               <label class="field">
-                <span>完成百分比</span>
+                <span>{{ copy.properties.general.percentDone }}</span>
                 <div class="inline-control">
                   <input v-model.number="draft.percentDone" type="range" min="0" max="100" step="1" />
                   <output>{{ draft.percentDone }}%</output>
                 </div>
               </label>
               <label class="field">
-                <span>工期（工作日）</span>
+                <span>{{ copy.properties.general.duration }}</span>
                 <input :value="draft.duration" type="number" min="0" disabled />
               </label>
               <label class="field">
-                <span>计划工作量（人时）</span>
+                <span>{{ copy.properties.general.plannedWorkload }}</span>
                 <input :value="isSummary ? draft.workload : workloadTotal" type="number" disabled />
               </label>
               <label class="field">
-                <span>实际工作量（人时）</span>
+                <span>{{ copy.properties.general.actualWorkload }}</span>
                 <input v-model.number="draft.realWorkload" type="number" min="0" step="0.5" />
               </label>
               <label class="field">
-                <span>计划成本（元）</span>
+                <span>{{ copy.properties.general.plannedCost }}</span>
                 <input v-model.number="draft.cost" type="number" min="0" step="10" />
               </label>
               <label class="field">
-                <span>实际开始日期</span>
+                <span>{{ copy.properties.general.actualStart }}</span>
                 <input v-model="draft.actualStartDate" type="date" />
               </label>
               <label class="field">
-                <span>实际结束日期</span>
+                <span>{{ copy.properties.general.actualEnd }}</span>
                 <input v-model="draft.actualEndDate" type="date" />
               </label>
               <label class="field">
-                <span>任务状态</span>
+                <span>{{ copy.properties.general.taskStatus }}</span>
                 <select v-model.number="draft.state">
-                  <option :value="0">未完成</option>
-                  <option :value="1">已完成</option>
+                  <option :value="0">{{ copy.properties.general.incomplete }}</option>
+                  <option :value="1">{{ copy.properties.general.completed }}</option>
                 </select>
               </label>
               <label class="field">
-                <span>发布状态</span>
+                <span>{{ copy.properties.general.publishStatus }}</span>
                 <select v-model.number="draft.pubstate">
-                  <option :value="0">未发布</option>
-                  <option :value="1">已发布</option>
+                  <option :value="0">{{ copy.properties.general.unpublished }}</option>
+                  <option :value="1">{{ copy.properties.general.published }}</option>
                 </select>
               </label>
             </div>
@@ -403,23 +437,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <div v-else-if="activeTab === 'resources'" class="tab-panel">
             <div class="section-banner">
               <div>
-                <strong>资源分配</strong>
-                <span>分配成员、工作量与任务负责人</span>
+                <strong>{{ copy.properties.resources.title }}</strong>
+                <span>{{ copy.properties.resources.description }}</span>
               </div>
               <button class="button button--primary" type="button" :disabled="isSummary" @click="addAssignment">
                 <Plus :size="15" />
-                新增
+                {{ copy.common.add }}
               </button>
             </div>
-            <div v-if="isSummary" class="empty-state">阶段汇总任务的资源由子任务自动汇总，不在当前任务直接分配。</div>
+            <div v-if="isSummary" class="empty-state">{{ copy.properties.resources.summaryHint }}</div>
             <div v-else class="data-table-wrap">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th style="width: 210px">资源名称</th>
-                    <th style="width: 110px">工作量</th>
-                    <th>成员工作说明</th>
-                    <th style="width: 120px">任务负责人</th>
+                    <th style="width: 210px">{{ copy.properties.resources.name }}</th>
+                    <th style="width: 110px">{{ copy.properties.resources.workload }}</th>
+                    <th>{{ copy.properties.resources.note }}</th>
+                    <th style="width: 120px">{{ copy.properties.resources.owner }}</th>
                     <th style="width: 54px"></th>
                   </tr>
                 </thead>
@@ -433,18 +467,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                       </select>
                     </td>
                     <td><input v-model.number="item.units" type="number" min="0" step="0.5" /></td>
-                    <td><input v-model="item.note" type="text" placeholder="工作内容说明" /></td>
+                    <td>
+                      <input v-model="item.note" type="text" :placeholder="copy.properties.resources.notePlaceholder" />
+                    </td>
                     <td>
                       <label class="check-field check-field--center">
                         <input type="radio" name="task-leader" :checked="item.isLeader" @change="setLeader(item.id)" />
-                        <span>{{ item.isLeader ? '是' : '否' }}</span>
+                        <span>{{ item.isLeader ? copy.common.yes : copy.common.no }}</span>
                       </label>
                     </td>
                     <td>
                       <button
                         class="icon-button icon-button--danger"
                         type="button"
-                        title="删除资源"
+                        :title="copy.properties.resources.deleteTitle"
                         @click="removeAssignment(item.id)"
                       >
                         <Trash2 :size="15" />
@@ -452,14 +488,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                     </td>
                   </tr>
                   <tr v-if="draft.assignments.length === 0">
-                    <td colspan="5" class="empty-cell">尚未分配资源</td>
+                    <td colspan="5" class="empty-cell">{{ copy.properties.resources.empty }}</td>
                   </tr>
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td colspan="3">工作量合计</td>
+                    <td colspan="3">{{ copy.properties.resources.total }}</td>
                     <td>
-                      <strong>{{ workloadTotal }} 人时</strong>
+                      <strong>{{
+                        formatMessage(copy.properties.resources.totalHours, { value: workloadTotal })
+                      }}</strong>
                     </td>
                     <td></td>
                   </tr>
@@ -471,25 +509,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <div v-else-if="activeTab === 'products'" class="tab-panel">
             <div class="section-banner">
               <div>
-                <strong>工作产品</strong>
-                <span>配置任务计划产出与规模</span>
+                <strong>{{ copy.properties.products.title }}</strong>
+                <span>{{ copy.properties.products.description }}</span>
               </div>
               <button class="button button--primary" type="button" @click="addProduct">
                 <Plus :size="15" />
-                新增
+                {{ copy.common.add }}
               </button>
             </div>
             <div class="data-table-wrap">
               <table class="data-table data-table--wide">
                 <thead>
                   <tr>
-                    <th style="width: 120px">产品编号</th>
-                    <th style="width: 200px">工作产品名称</th>
-                    <th style="width: 110px">产品类型</th>
-                    <th style="width: 100px">计划规模</th>
-                    <th style="width: 130px">产品目录</th>
-                    <th>产品描述</th>
-                    <th style="width: 72px">跟踪</th>
+                    <th style="width: 120px">{{ copy.properties.products.code }}</th>
+                    <th style="width: 200px">{{ copy.properties.products.name }}</th>
+                    <th style="width: 150px">{{ copy.properties.products.type }}</th>
+                    <th style="width: 120px">{{ copy.properties.products.scale }}</th>
+                    <th style="width: 180px">{{ copy.properties.products.catalog }}</th>
+                    <th>{{ copy.properties.products.descriptionColumn }}</th>
+                    <th style="width: 78px">{{ copy.properties.products.tracked }}</th>
                     <th style="width: 48px"></th>
                   </tr>
                 </thead>
@@ -499,21 +537,26 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                     <td><input v-model="item.name" type="text" /></td>
                     <td>
                       <select v-model="item.type">
-                        <option>文档</option>
-                        <option>软件工作产品</option>
-                        <option>评审记录</option>
-                        <option>测试成果</option>
+                        <option v-for="itemType in PRODUCT_TYPES" :key="itemType" :value="itemType">
+                          {{ enumLabel(copy.enums.productTypes, itemType) }}
+                        </option>
                       </select>
                     </td>
                     <td><input v-model="item.plannedScale" type="text" /></td>
                     <td><input v-model="item.catalog" type="text" /></td>
-                    <td><input v-model="item.description" type="text" placeholder="产品说明" /></td>
+                    <td>
+                      <input
+                        v-model="item.description"
+                        type="text"
+                        :placeholder="copy.properties.products.descriptionPlaceholder"
+                      />
+                    </td>
                     <td><input v-model="item.tracked" type="checkbox" /></td>
                     <td>
                       <button
                         class="icon-button icon-button--danger"
                         type="button"
-                        title="删除产品"
+                        :title="copy.properties.products.deleteTitle"
                         @click="removeProduct(item.id)"
                       >
                         <Trash2 :size="15" />
@@ -521,7 +564,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                     </td>
                   </tr>
                   <tr v-if="draft.products.length === 0">
-                    <td colspan="8" class="empty-cell">尚未配置工作产品</td>
+                    <td colspan="8" class="empty-cell">{{ copy.properties.products.empty }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -531,12 +574,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <div v-else-if="activeTab === 'attachments'" class="tab-panel">
             <div class="section-banner">
               <div>
-                <strong>任务附件</strong>
-                <span>记录任务相关文件与位置</span>
+                <strong>{{ copy.properties.attachments.title }}</strong>
+                <span>{{ copy.properties.attachments.description }}</span>
               </div>
               <button class="button button--primary" type="button" @click="chooseAttachment">
                 <Upload :size="15" />
-                上传附件
+                {{ copy.properties.attachments.upload }}
               </button>
               <input ref="fileInput" class="visually-hidden" type="file" @change="onAttachmentSelected" />
             </div>
@@ -544,10 +587,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th style="width: 120px">附件编号</th>
-                    <th style="width: 240px">附件描述</th>
-                    <th>文件名称</th>
-                    <th style="width: 260px">上传路径</th>
+                    <th style="width: 150px">{{ copy.properties.attachments.code }}</th>
+                    <th style="width: 240px">{{ copy.properties.attachments.descriptionColumn }}</th>
+                    <th>{{ copy.properties.attachments.fileName }}</th>
+                    <th style="width: 260px">{{ copy.properties.attachments.path }}</th>
                     <th style="width: 48px"></th>
                   </tr>
                 </thead>
@@ -561,7 +604,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                       <button
                         class="icon-button icon-button--danger"
                         type="button"
-                        title="删除附件"
+                        :title="copy.properties.attachments.deleteTitle"
                         @click="removeAttachment(item.id)"
                       >
                         <Trash2 :size="15" />
@@ -569,7 +612,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                     </td>
                   </tr>
                   <tr v-if="draft.attachments.length === 0">
-                    <td colspan="5" class="empty-cell">尚未上传任务附件</td>
+                    <td colspan="5" class="empty-cell">{{ copy.properties.attachments.empty }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -579,8 +622,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <div v-else-if="activeTab === 'review'" class="tab-panel">
             <div class="section-banner">
               <div>
-                <strong>评审对象</strong>
-                <span>选择本任务需要评审的工作产品或检查项</span>
+                <strong>{{ copy.properties.review.title }}</strong>
+                <span>{{ copy.properties.review.description }}</span>
               </div>
             </div>
             <div class="checklist-grid">
@@ -600,8 +643,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <div v-else-if="activeTab === 'qa'" class="tab-panel">
             <div class="section-banner">
               <div>
-                <strong>评价对象</strong>
-                <span>选择质量保证过程检查与评价对象</span>
+                <strong>{{ copy.properties.qa.title }}</strong>
+                <span>{{ copy.properties.qa.description }}</span>
               </div>
             </div>
             <div class="checklist-grid">
@@ -617,21 +660,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <div v-else-if="activeTab === 'predecessors'" class="tab-panel">
             <div class="section-banner">
               <div>
-                <strong>前置任务</strong>
-                <span>维护当前任务与其他任务的依赖关系</span>
+                <strong>{{ copy.properties.predecessors.title }}</strong>
+                <span>{{ copy.properties.predecessors.description }}</span>
               </div>
               <button class="button button--primary" type="button" @click="addPredecessor">
                 <Plus :size="15" />
-                新增
+                {{ copy.common.add }}
               </button>
             </div>
             <div class="data-table-wrap">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th style="width: 120px">前置编号</th>
-                    <th>任务名称</th>
-                    <th style="width: 190px">关系类型</th>
+                    <th style="width: 150px">{{ copy.properties.predecessors.code }}</th>
+                    <th>{{ copy.properties.predecessors.taskName }}</th>
+                    <th style="width: 200px">{{ copy.properties.predecessors.type }}</th>
                     <th style="width: 54px"></th>
                   </tr>
                 </thead>
@@ -640,7 +683,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                     <td>{{ item.from }}</td>
                     <td>
                       <select v-model="item.from">
-                        <option value="">请选择前置任务</option>
+                        <option value="">{{ copy.properties.predecessors.selectPlaceholder }}</option>
                         <option
                           v-for="candidate in allowedPredecessors(item.id)"
                           :key="candidate.id"
@@ -653,8 +696,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                     </td>
                     <td>
                       <select v-model="item.type">
-                        <option v-for="(label, type) in DEPENDENCY_LABELS" :key="type" :value="type">
-                          {{ label }}
+                        <option v-for="type in dependencyTypes" :key="type" :value="type">
+                          {{ dependencyLabel(type) }}
                         </option>
                       </select>
                     </td>
@@ -662,7 +705,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                       <button
                         class="icon-button icon-button--danger"
                         type="button"
-                        title="删除前置任务"
+                        :title="copy.properties.predecessors.deleteTitle"
                         @click="removePredecessor(item.id)"
                       >
                         <Trash2 :size="15" />
@@ -670,7 +713,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                     </td>
                   </tr>
                   <tr v-if="currentDependencies.length === 0">
-                    <td colspan="4" class="empty-cell">当前任务没有前置任务</td>
+                    <td colspan="4" class="empty-cell">{{ copy.properties.predecessors.empty }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -680,14 +723,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <div v-else class="tab-panel">
             <div class="section-banner">
               <div>
-                <strong>估计假设</strong>
-                <span>记录工期、工作量和成本估算前提</span>
+                <strong>{{ copy.properties.assumptions.title }}</strong>
+                <span>{{ copy.properties.assumptions.description }}</span>
               </div>
             </div>
             <textarea
               v-model="draft.description"
               class="description-editor"
-              placeholder="填写任务估算假设、约束条件和验收说明"
+              :placeholder="copy.properties.assumptions.placeholder"
             ></textarea>
           </div>
         </div>
@@ -695,10 +738,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <footer class="property-dialog__footer">
           <p v-if="validationMessage" class="validation-message">{{ validationMessage }}</p>
           <div class="dialog-actions">
-            <button class="button" type="button" @click="$emit('close')">取消</button>
+            <button class="button" type="button" @click="$emit('close')">{{ copy.common.cancel }}</button>
             <button class="button button--primary" type="button" @click="save">
               <Save :size="15" />
-              保存
+              {{ copy.common.save }}
             </button>
           </div>
         </footer>

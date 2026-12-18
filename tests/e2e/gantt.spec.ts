@@ -132,3 +132,25 @@ test('uses a timeline-first mobile layout with an overlay task drawer', async ({
   const box = await page.locator('.task-grid-pane').boundingBox()
   expect(box?.width).toBeLessThanOrEqual(380)
 })
+
+test('switches the full interface between Chinese and English', async ({ page }) => {
+  await page.locator('.language-switch button', { hasText: 'EN' }).click()
+  await expect(page.locator('.gantt-toolbar')).toHaveAttribute('aria-label', 'Gantt chart toolbar')
+  await expect(page.locator('.task-grid-header')).toContainText('Task Name')
+  await expect(page.getByRole('searchbox', { name: 'Search tasks' })).toBeVisible()
+  await expect(page.locator('.gantt-statusbar')).toContainText('27 tasks')
+  await expect(page.locator('.timeline-pane .pane-heading')).toContainText('Gantt Chart')
+  expect(await page.evaluate(() => localStorage.getItem('vue-wbs-gantt:demo:locale'))).toBe('en-US')
+
+  await page.locator('.task-grid-row', { hasText: '甘特图与依赖关系' }).dblclick()
+  const dialog = page.locator('.property-dialog')
+  await expect(dialog.getByRole('heading', { name: 'Edit Task' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Resources' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Close' }).click()
+
+  await page.reload()
+  await expect(page.locator('.gantt-toolbar')).toHaveAttribute('aria-label', 'Gantt chart toolbar')
+  await page.locator('.language-tool').click()
+  await expect(page.locator('.gantt-toolbar')).toHaveAttribute('aria-label', '甘特图工具栏')
+  await expect(page.locator('.task-grid-header')).toContainText('任务名称')
+})

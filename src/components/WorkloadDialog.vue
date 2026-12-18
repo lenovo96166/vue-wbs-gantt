@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { AlertTriangle, Clock3, Users, X } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted } from 'vue'
-import type { Resource, Task } from '../types/gantt'
+import { GANTT_MESSAGES, formatMessage } from '../i18n'
+import type { GanttLocale, Resource, Task } from '../types/gantt'
 
 const props = defineProps<{
   resources: Resource[]
   tasks: Task[]
+  locale: GanttLocale
 }>()
 
 const emit = defineEmits<{ close: [] }>()
 
+const copy = computed(() => GANTT_MESSAGES[props.locale])
 const parentIds = computed(() => new Set(props.tasks.map((task) => task.parentId).filter(Boolean)))
 const leafTasks = computed(() => props.tasks.filter((task) => !parentIds.value.has(task.id)))
 const rows = computed(() =>
@@ -51,13 +54,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <Teleport to="body">
     <div class="modal-backdrop" @mousedown.self="$emit('close')">
-      <section class="workload-dialog" role="dialog" aria-modal="true" aria-label="管理和计划工作量">
+      <section class="workload-dialog" role="dialog" aria-modal="true" :aria-label="copy.workload.aria" :lang="locale">
         <header class="property-dialog__header">
           <div>
-            <span class="eyebrow">资源计划</span>
-            <h2>管理和计划工作量</h2>
+            <span class="eyebrow">{{ copy.workload.eyebrow }}</span>
+            <h2>{{ copy.workload.title }}</h2>
           </div>
-          <button class="icon-button" type="button" title="关闭" aria-label="关闭" @click="$emit('close')">
+          <button
+            class="icon-button"
+            type="button"
+            :title="copy.common.close"
+            :aria-label="copy.common.close"
+            @click="$emit('close')"
+          >
             <X :size="18" />
           </button>
         </header>
@@ -65,17 +74,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <div class="workload-summary">
           <div class="summary-metric">
             <Users :size="18" />
-            <span>项目成员</span>
+            <span>{{ copy.workload.members }}</span>
             <strong>{{ resources.length }}</strong>
           </div>
           <div class="summary-metric">
             <Clock3 :size="18" />
-            <span>计划总工作量</span>
-            <strong>{{ totalHours.toFixed(1) }} 人时</strong>
+            <span>{{ copy.workload.total }}</span>
+            <strong>{{ formatMessage(copy.workload.hours, { value: totalHours.toFixed(1) }) }}</strong>
           </div>
           <div class="summary-metric" :class="{ 'is-warning': overloadedCount > 0 }">
             <AlertTriangle :size="18" />
-            <span>超负荷成员</span>
+            <span>{{ copy.workload.overloaded }}</span>
             <strong>{{ overloadedCount }}</strong>
           </div>
         </div>
@@ -84,11 +93,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <table class="workload-table">
             <thead>
               <tr>
-                <th>成员</th>
-                <th>计划工作量</th>
-                <th>可用容量</th>
-                <th style="width: 220px">负荷</th>
-                <th>参与任务</th>
+                <th>{{ copy.workload.member }}</th>
+                <th>{{ copy.workload.planned }}</th>
+                <th>{{ copy.workload.capacity }}</th>
+                <th style="width: 220px">{{ copy.workload.load }}</th>
+                <th>{{ copy.workload.tasks }}</th>
               </tr>
             </thead>
             <tbody>
@@ -105,9 +114,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                   </div>
                 </td>
                 <td>
-                  <strong>{{ row.hours.toFixed(1) }}</strong> 人时
+                  <strong>{{ formatMessage(copy.workload.hours, { value: row.hours.toFixed(1) }) }}</strong>
                 </td>
-                <td>{{ row.capacity }} 人时</td>
+                <td>{{ formatMessage(copy.workload.capacityHours, { value: row.capacity }) }}</td>
                 <td>
                   <div class="load-cell">
                     <div
@@ -121,7 +130,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 </td>
                 <td>
                   <details v-if="row.allocations.length" class="allocation-details">
-                    <summary>{{ row.allocations.length }} 项任务</summary>
+                    <summary>{{ formatMessage(copy.workload.taskCount, { count: row.allocations.length }) }}</summary>
                     <div class="allocation-popover">
                       <div v-for="item in row.allocations" :key="item.taskId">
                         <span>{{ item.wbsCode }}</span>
@@ -130,7 +139,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                       </div>
                     </div>
                   </details>
-                  <span v-else class="muted">未分配</span>
+                  <span v-else class="muted">{{ copy.workload.unassigned }}</span>
                 </td>
               </tr>
             </tbody>
@@ -138,8 +147,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         </div>
 
         <footer class="workload-dialog__footer">
-          <p>工作量按叶子任务中的资源分配汇总，容量可在资源数据中调整。</p>
-          <button class="button button--primary" type="button" @click="$emit('close')">关闭</button>
+          <p>{{ copy.workload.footer }}</p>
+          <button class="button button--primary" type="button" @click="$emit('close')">
+            {{ copy.common.close }}
+          </button>
         </footer>
       </section>
     </div>
