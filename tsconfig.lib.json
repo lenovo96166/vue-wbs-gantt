@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "dist",
+    "rootDir": "src",
+    "noEmit": false,
+    "types": ["vite/client"]
+  },
+  "include": ["src/index.ts", "src/components/**/*.vue", "src/types/**/*.ts", "src/utils/**/*.ts", "src/vite-env.d.ts"],
+  "exclude": ["src/App.vue", "src/main.ts", "src/index.lib.ts", "src/data/demo.ts", "tests"]
+}

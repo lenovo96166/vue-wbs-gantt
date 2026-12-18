@@ -1,0 +1,59 @@
+name: Bug report / 缺陷报告
+description: Report a reproducible bug in the component, demo, package, or documentation. / 报告组件、Demo、npm 包或文档中可复现的问题。
+title: '[Bug]: '
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Remove secrets, personal information, and production data before submitting.
+        感谢反馈问题。提交前请移除密钥、个人信息和生产数据。安全漏洞请按 SECURITY.md 私下报告。
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug description / 问题描述
+      description: What happened, and what did you expect instead? / 实际发生了什么，预期行为是什么？
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package or commit version / 包版本或提交号
+      placeholder: 0.1.0 or commit SHA
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment / 运行环境
+      placeholder: Browser, OS, Node.js, package manager
+    validations:
+      required: true
+  - type: dropdown
+    id: readonly
+    attributes:
+      label: Read-only mode / 是否处于只读模式
+      options:
+        - 'No / 否'
+        - 'Yes / 是'
+        - 'Not applicable / 不适用'
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots, logs, or minimal reproduction / 截图、日志或最小复现
+      render: shell
+    validations:
+      required: false

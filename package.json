@@ -1,0 +1,111 @@
+{
+  "name": "vue-wbs-gantt",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Vue 3 + TypeScript WBS Gantt component with task tree, drag scheduling, FS/SS/FF/SF dependencies, critical path, and resource workload analysis.",
+  "license": "MIT",
+  "author": "Zhang Wenyi",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lenovo96166/vue-wbs-gantt.git"
+  },
+  "homepage": "https://github.com/lenovo96166/vue-wbs-gantt#readme",
+  "bugs": {
+    "url": "https://github.com/lenovo96166/vue-wbs-gantt/issues"
+  },
+  "keywords": [
+    "vue",
+    "vue3",
+    "gantt",
+    "gantt-chart",
+    "wbs",
+    "project-management",
+    "timeline",
+    "typescript"
+  ],
+  "engines": {
+    "node": ">=22.12.0",
+    "npm": ">=10.0.0"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "style": "./dist/style.css",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./style.css": "./dist/style.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "docs",
+    "LICENSE",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "CHANGELOG.en.md",
+    "CONTRIBUTING.md",
+    "CONTRIBUTING.en.md",
+    "CODE_OF_CONDUCT.md",
+    "CODE_OF_CONDUCT.en.md",
+    "SECURITY.md",
+    "SECURITY.en.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run build:demo && npm run build:lib",
+    "build:demo": "vite build",
+    "build:lib": "vite build --config vite.lib.config.ts && vue-tsc -p tsconfig.lib.json --emitDeclarationOnly",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "audit": "npm audit --registry=https://registry.npmjs.org/ --audit-level=high",
+    "check:package": "node scripts/check-package.mjs",
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm run check:package && npm run test:e2e && npm run audit",
+    "audit:visual": "node scripts/visual-audit.mjs",
+    "prepack": "npm run build:lib",
+    "prepublishOnly": "npm run verify"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "dependencies": {
+    "@lucide/vue": "^1.94.0",
+    "html-to-image": "^1.11.13"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-vue": "^10.6.2",
+    "globals": "^17.15.0",
+    "prettier": "^3.7.4",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.50.1",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.48",
+    "vue-tsc": "^3.4.3"
+  }
+}
