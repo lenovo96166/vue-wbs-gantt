@@ -45,6 +45,7 @@ const required = [
   'docs/project-management-model.md',
   'docs/project-management-model.en.md',
   'docs/preview.png',
+  'docs/sponsor-qr.jpg',
   'dist/index.js',
   'dist/index.d.ts',
   'dist/style.css',

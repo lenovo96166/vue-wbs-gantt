@@ -14,6 +14,7 @@ All notable changes to this project are documented in this file. The format foll
 - Bilingual "Project Management Model, Metrics, and Formulas" documentation covering concepts, formulas, thresholds, and current boundaries.
 - Chinese and English interface switching: `locale` / `v-model:locale`, toolbar language button, localized documentation labels, dates, and domain enum labels, plus persisted demo language selection.
 - Bilingual demo data switching: tasks, resource names and roles, work products, review targets, and evaluation targets update with the locale while custom edits are preserved.
+- Added sponsorship sections and the `docs/sponsor-qr.jpg` support QR code to the Chinese and English documentation.
 
 ### Fixed
 

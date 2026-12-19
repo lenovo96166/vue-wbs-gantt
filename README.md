@@ -313,6 +313,14 @@ tests/
 - 组件代码、样式、演示数据和测试均为重新实现；没有复制原系统的 ExtJS/Bryntum 运行时代码、商业库源码或图标资产。
 - 第三方许可全文见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
+## 赞助支持
+
+这个开源项目由个人持续维护，后续功能迭代、兼容性验证和文档维护依靠赞助支持。如果它帮到了你，欢迎扫码赞赏。
+
+<img src="docs/sponsor-qr.jpg" alt="晴方好的赞赏码" width="320" />
+
+赞赏是自愿支持，不构成定制开发、技术支持或交付承诺。也欢迎通过 Star、分享项目和提交 Issue 支持项目。
+
 ## 参与贡献
 
 请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)、[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)、[SECURITY.md](SECURITY.md) 和 [CHANGELOG.md](CHANGELOG.md)。

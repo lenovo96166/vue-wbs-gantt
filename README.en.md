@@ -317,6 +317,14 @@ tests/
 - Component code, styles, demo data, and tests were implemented from scratch. No ExtJS/Bryntum runtime code, commercial library source, or icon assets from the original system were copied.
 - Full third-party license texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## Sponsorship
+
+This open-source project is maintained independently. Ongoing feature development, compatibility testing, and documentation rely on sponsorship. If it helps you, you can scan the code below to support continued maintenance.
+
+<img src="docs/sponsor-qr.jpg" alt="Qingfanghao's sponsorship QR code" width="320" />
+
+Sponsorship is voluntary and does not constitute custom development, technical support, or a delivery commitment. You can also support the project by starring it, sharing it, or reporting issues.
+
 ## Contributing
 
 Read [CONTRIBUTING.en.md](CONTRIBUTING.en.md), [CODE_OF_CONDUCT.en.md](CODE_OF_CONDUCT.en.md), [SECURITY.en.md](SECURITY.en.md), and [CHANGELOG.en.md](CHANGELOG.en.md).
